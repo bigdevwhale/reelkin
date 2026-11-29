@@ -1,5 +1,7 @@
 package app.reelkin.ui.booth
 
+import app.reelkin.data.Seasons
+import app.reelkin.ui.sheets.notYet
 import androidx.compose.foundation.horizontalScroll
 import app.reelkin.ui.art.PetArt
 import androidx.compose.foundation.background
@@ -419,7 +421,8 @@ private fun SeanceCard(c: Cinema, nav: Nav) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(t("Прервать", "Stop"), { co.write { office.stopSeance() }; nav.say(if (ru) "Ладно, досмотрим потом. Я запомнил кадр." else "All right, later then. I've marked the frame.") }, kind = Kind.GHOST, small = true)
             Btn(t("Титры", "Credits"), { credits() }, kind = Kind.GOLD, small = true)
-            if (series != null) Btn(t("Следующая", "Next"), { credits(next = true) }, kind = Kind.SOFT, small = true)
+            // the next one only when it's out (#28)
+            if (series != null && !Seasons.notOut(series.copy(episode = series.episode + 1))) Btn(t("Следующая", "Next"), { credits(next = true) }, kind = Kind.SOFT, small = true)
         }
     }
 }
@@ -447,13 +450,15 @@ fun SeriesRow(s: Title, nav: Nav) {
  */
 fun episode(s: Title, nav: Nav, ctx: android.content.Context, ru: Boolean, at: Long = System.currentTimeMillis(), projected: Boolean = false, next: Boolean = false) {
     val co = ctx.container
+    // an episode that isn't out yet can't have been watched (#28)
+    if (!projected && notYet(s, nav, ru)) return
     co.write {
         val before = cinema()
         val stub = office.episode(s, ru, at)
         var rolling = false
         if (projected) {
             office.stopSeance()
-            if (next) db.dao().title(s.id)?.takeIf { it.status == Status.RUNNING }?.let { office.startSeance(it.episodeSeance()); rolling = true }
+            if (next) db.dao().title(s.id)?.takeIf { it.status == Status.RUNNING && !Seasons.notOut(it) }?.let { office.startSeance(it.episodeSeance()); rolling = true }
         }
         if (stub == null) {
             nav.scene.hop(); nav.scene.mood(Mood.HAPPY, 1.5)

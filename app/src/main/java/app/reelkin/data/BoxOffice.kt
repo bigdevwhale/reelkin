@@ -263,7 +263,18 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
     }
 
     suspend fun startSeance(se: Seance) = settings.update { it.copy(seance = se) }
-    suspend fun stopSeance() = settings.update { it.copy(seance = null) }
+    /** Ends the show. A film from the bill stopped halfway keeps its frame (#29) and goes on from there next time. */
+    suspend fun stopSeance() {
+        val se = settings.now().seance
+        settings.update { it.copy(seance = null) }
+        if (se == null || se.episode || se.rewatch || se.titleId <= 0) return
+        val t = dao.title(se.titleId)?.takeIf { it.kind == Kind.FILM } ?: return
+        val m = (se.played(System.currentTimeMillis()) / 60_000).toInt()
+        if (m >= 1 && (t.minutes <= 0 || m < t.minutes)) dao.update(t.copy(frame = m))
+    }
+
+    /** The minute a film was watched to elsewhere (#29); 0 starts it over. */
+    suspend fun setFrame(t: Title, minute: Int) = dao.update(t.copy(frame = minute.coerceAtLeast(0)))
 
     /** An interval (#21): the film stops where it is, and goes on from there. */
     suspend fun pauseSeance() = settings.update { it.copy(seance = it.seance?.pause(System.currentTimeMillis())) }

@@ -99,6 +99,8 @@ fun BillScreen(c: Cinema, nav: Nav) {
     }
     val watch = remember(c.watch, kept, q) { b.titles(c.watch) }
     val running = remember(c.running, kept, q) { b.series(c.running) }
+    // films begun (#29) or on the projector (#27) run too
+    val begun = remember(c.begun, kept, q) { b.titles(c.begun) }
     val shelved = remember(c.shelved, kept, q) { b.series(c.shelved) }
     val stubs = remember(c.diary, kept, q, c.s.stubSort) { b.stubs(c.diary) }
     fun search() { nav.go(Overlay.Add(q)); q = "" }
@@ -133,7 +135,7 @@ fun BillScreen(c: Cinema, nav: Nav) {
             if (searching || q.isNotEmpty()) SearchField(q, { q = it.take(if ("://" in it) 500 else 60) }, t("в афише или в каталоге", "on the bill or in the catalogue"), ::search)
             // Three words, big, the open one in ink with a short gold line under it.
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                listOf(t("Ждут", "Waiting") to watch.size, t("Идут", "Running") to running.size, t("Корешки", "Stubs") to stubs.size).forEachIndexed { i, (name, n) ->
+                listOf(t("Ждут", "Waiting") to watch.size, t("Идут", "Running") to running.size + begun.size, t("Корешки", "Stubs") to stubs.size).forEachIndexed { i, (name, n) ->
                     val on = i == page
                     Column(Modifier.clip(R8.Sm).clickable { page = i }.padding(vertical = 4.dp)) {
                         Row(verticalAlignment = Alignment.Top) {
@@ -178,7 +180,12 @@ fun BillScreen(c: Cinema, nav: Nav) {
                     }
                 }
                 1 -> {
-                    if (c.running.isEmpty() && c.shelved.isEmpty()) item { Empty(t("Сериалов пока нет. Добавь сериал и нажми «Смотрю» — абонемент появится здесь.",
+                    if (begun.isNotEmpty()) {
+                        item { Text(t("Фильмы · ${begun.size}", "Films · ${begun.size}"), style = T.Muted) }
+                        items(begun, key = { "b" + it.id }) { f -> BegunCard(f, c.showing == f.id, nav) }
+                        if (c.running.isNotEmpty()) item { Text(t("Сериалы · ${running.size}", "Series · ${running.size}"), style = T.Muted) }
+                    }
+                    if (c.running.isEmpty() && c.shelved.isEmpty() && c.begun.isEmpty()) item { Empty(t("Сериалов пока нет. Добавь сериал и нажми «Смотрю» — абонемент появится здесь.",
                         "No series yet. Add one and tap «Watching»: its season ticket shows up here."), t("Найти сериал", "Find a series"), ::search) }
                     else if (running.isEmpty() && shelved.isEmpty()) item { Text(t("Под эти фильтры ничего не нашлось.", "Nothing fits these filters."), style = T.Muted) }
                     items(running, key = { "r" + it.id }) { s -> SeriesCard(s, nav) }
@@ -398,6 +405,21 @@ private fun PosterTile(f: Title, modifier: Modifier, onClick: () -> Unit) {
         val out = Words.comesOut(f, LocalRu.current)
         if (out != null) Text(out, style = T.Small.copy(color = C.gold), textAlign = TextAlign.Center)
         else Text(listOfNotNull(f.year?.toString(), f.minutes.takeIf { it > 0 }?.let { Words.hm(it) }).joinToString(" · "), style = T.Small)
+    }
+}
+
+/** A film begun (#29) or on the projector now (#27): where it stands. */
+@Composable
+private fun BegunCard(f: Title, on: Boolean, nav: Nav) {
+    Row(Modifier.fillMaxWidth().clip(R8.Lg).background(C.surface).border(1.dp, if (on) C.gold.copy(alpha = .5f) else C.line, R8.Lg).clickable { nav.go(Overlay.Film(f.id)) }.padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        PosterImage(f.title, f.genre, f.cover, 24, 34, Modifier.clip(R8.Sm), scale = 1.8.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(f.title, style = T.Name, maxLines = 2)
+            Text(if (on) t("идёт сеанс", "now showing") else t("остановились на ${Words.hm(f.frame)}", "stopped at ${Words.hm(f.frame)}") + if (f.minutes > 0) t(" из ${Words.hm(f.minutes)}", " of ${Words.hm(f.minutes)}") else "",
+                style = T.Small.copy(color = C.gold))
+            if (!on && f.minutes > 0) app.reelkin.ui.components.Bar(f.frame / f.minutes.toFloat(), Modifier.fillMaxWidth())
+        }
     }
 }
 

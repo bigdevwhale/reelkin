@@ -46,7 +46,12 @@ class Cinema(val titles: List<Title>, val tickets: List<Ticket>, val episodes: L
         return (1 until before).filter { n -> "$title · сезон $n" !in torn && "$title · season $n" !in torn }
     }
 
-    val watch = titles.filter { it.status == Status.WATCH }.sortedByDescending { it.added }
+    /** The film on the projector now, if it's one from the bill. */
+    val showing: Long = s.seance?.takeIf { !it.episode && !it.rewatch }?.titleId ?: -1
+    /** Films begun (#29), or on the projector now (#27): they're running, not waiting. The one on now first. */
+    val begun = titles.filter { it.kind == Kind.FILM && it.status == Status.WATCH && (it.frame > 0 || it.id == showing) }.sortedByDescending { if (it.id == showing) Long.MAX_VALUE else it.added }
+    private val begunIds = begun.mapTo(HashSet()) { it.id }
+    val watch = titles.filter { it.status == Status.WATCH && it.id !in begunIds }.sortedByDescending { it.added }
     val running = titles.filter { it.kind == Kind.SERIES && it.status == Status.RUNNING }
     val shelved = titles.filter { it.kind == Kind.SERIES && it.status == Status.SHELVED }
 

@@ -124,6 +124,8 @@ data class Title(
     @ColumnInfo(defaultValue = "") val also: String = "",
     /** A film not out yet (#14): the day it comes out, as UTC midnight; 0 when it's out or unknown. See [Premieres]. */
     @ColumnInfo(defaultValue = "0") val premiere: Long = 0,
+    /** A film watched in parts (#29): the minute it was stopped at, 0 when it hasn't been begun. */
+    @ColumnInfo(defaultValue = "0") val frame: Int = 0,
 ) {
     /** The genre and the ones besides it. */
     val genres: Set<Genre> get() = Genres.of(genre, also)

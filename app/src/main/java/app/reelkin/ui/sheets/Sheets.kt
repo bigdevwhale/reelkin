@@ -90,7 +90,19 @@ import app.reelkin.data.DAY
 import androidx.compose.runtime.mutableLongStateOf
 import java.util.Calendar
 
-fun Title.seance(rewatch: Boolean = false) = Seance(title, minutes, genre, year, country, cover, id, rewatch, System.currentTimeMillis(), sub, also)
+/** A film on the projector; one begun before (#29) goes on from its frame. */
+fun Title.seance(rewatch: Boolean = false) = Seance(title, minutes, genre, year, country, cover, id, rewatch, System.currentTimeMillis() - (if (rewatch) 0 else frame) * 60_000L, sub, also)
+
+/** The next episode of [s] isn't out yet (#28): says when it comes, and true. */
+fun notYet(s: Title, nav: Nav, ru: Boolean): Boolean {
+    if (!app.reelkin.data.Seasons.notOut(s)) return false
+    val w = Words.next(s, ru) ?: Words.air(s, ru) ?: if (ru) "серия ${s.episode + 1} ещё не вышла" else "episode ${s.episode + 1} isn't out yet"
+    nav.toast(w.replaceFirstChar { it.uppercase() } + ".")
+    return true
+}
+
+/** Series whose plan was asked for again this run because it had no episode days yet (#28). */
+private val askedDays = HashSet<Long>()
 /** The next episode of a series, on the projector. */
 fun Title.episodeSeance() = Seance(title, minutes, genre, year, country, cover, id, false, System.currentTimeMillis(), sub, also, episode = true)
 fun Ticket.seance() =Seance(title, minutes, genre, year, country, cover, -1, true, System.currentTimeMillis(), sub, also)
@@ -180,12 +192,35 @@ fun FilmSheet(c: Cinema, f: Title, nav: Nav) {
                 style = T.Small.copy(color = C.gold))
         }
         app.reelkin.ui.components.FirstVisit(app.reelkin.ui.components.Tip.FILM, c.s)
+        val on = c.showing == f.id
+        // begun before (#29): where it was stopped
+        if (on) Text(t("Сейчас на проекторе.", "On the projector now."), style = T.Small.copy(color = C.gold))
+        else if (f.frame > 0) Text(t("Остановились на ${Words.hm(f.frame)}", "Stopped at ${Words.hm(f.frame)}") + (if (f.minutes > 0) t(" из ${Words.hm(f.minutes)}", " of ${Words.hm(f.minutes)}") else ""), style = T.Small.copy(color = C.gold))
+        if (!on && f.frame > 0 && f.minutes > 0) app.reelkin.ui.components.Bar(f.frame / f.minutes.toFloat(), Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(t("На проектор", "Put it on"), {
-                if (c.s.seance != null) nav.toast(if (ru) "Сеанс уже идёт." else "A film is already on.")
-                else { co.write { office.startSeance(f.seance()) }; nav.tab(Tab.BOOTH); nav.say(if (ru) "Гасим свет. Я сяду поближе к окошку." else "Lights down. I'll sit by the port.") }
+            Btn(when { on -> t("В будку", "To the booth"); f.frame > 0 -> t("Досмотреть", "Go on"); else -> t("На проектор", "Put it on") }, {
+                if (on) { nav.close(); nav.tab(Tab.BOOTH) }
+                else if (c.s.seance != null) nav.toast(if (ru) "Сеанс уже идёт." else "A film is already on.")
+                else { co.write { office.startSeance(f.seance()) }; nav.tab(Tab.BOOTH); nav.say(if (f.frame > 0) (if (ru) "Крутим дальше с ${Words.hm(f.frame)}." else "Rolling on from ${Words.hm(f.frame)}.") else if (ru) "Гасим свет. Я сяду поближе к окошку." else "Lights down. I'll sit by the port.") }
             }, Modifier.weight(1f))
             Btn(t("Уже посмотрел", "Watched it"), { nav.go(Overlay.Log(f.seance())) }, Modifier.weight(1f), kind = Kind.GOLD)
+        }
+        // watched a part elsewhere (#29): note the minute, to go on from it another day
+        if (!on) {
+            var part by remember(f.id) { mutableStateOf(false) }
+            var mins by remember(f.id) { mutableStateOf(if (f.frame > 0) "${f.frame}" else "") }
+            if (!part) Flow {
+                Chip(if (f.frame > 0) t("изменить минуту…", "change the minute…") else t("посмотрел часть…", "watched a part…"), false, { part = true })
+                if (f.frame > 0) Chip(t("начать сначала", "start over"), false, { co.write { office.setFrame(f, 0) } })
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                app.reelkin.ui.components.Field(mins, { v -> mins = v.filter(Char::isDigit).take(3) }, t("до какой минуты", "up to which minute"), Modifier.weight(1f), number = true, unit = t("мин", "min"))
+                Btn(t("Запомнить", "Keep"), {
+                    val m = mins.toIntOrNull() ?: 0
+                    if (f.minutes > 0 && m >= f.minutes) nav.go(Overlay.Log(f.seance()))
+                    else co.write { office.setFrame(f, m) }
+                    part = false
+                }, small = true)
+            }
         }
         PeopleBlock(f.director, f.cast, nav) { co.office.people(f) }
         Brings(c, f.title, f.genre, f.year, f.country, f.also)
@@ -210,7 +245,8 @@ fun SeriesSheet(c: Cinema, s: Title, nav: Nav) {
     var sure by remember { mutableStateOf(false) }
     // The seasons are asked for again now and then, so a season announced since shows up with its date.
     LaunchedEffect(s.id) {
-        if (System.currentTimeMillis() - s.planAt > app.reelkin.data.Seasons.FRESH)
+        // a plan from before the episode days were kept is asked for again once (#28)
+        if (System.currentTimeMillis() - s.planAt > app.reelkin.data.Seasons.FRESH || (s.status == Status.RUNNING && !app.reelkin.data.Seasons.hasDays(s) && askedDays.add(s.id)))
             app.reelkin.data.Seasons.refresh(s)?.let { (tv, plan) -> co.office.setPlan(s.id, tv, plan) }
     }
     Sheet(nav::close) {
@@ -230,7 +266,7 @@ fun SeriesSheet(c: Cinema, s: Title, nav: Nav) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(t("На проектор", "Put it on"), {
                 if (c.s.seance != null) nav.toast(if (ru) "Сеанс уже идёт." else "A show is already on.")
-                else { co.write { office.startSeance(s.episodeSeance()) }; nav.tab(Tab.BOOTH); nav.say(if (ru) "Серия ${s.episode + 1}! Я принёс плед." else "Episode ${s.episode + 1}! I've brought a blanket.") }
+                else if (!notYet(s, nav, ru)) { co.write { office.startSeance(s.episodeSeance()) }; nav.tab(Tab.BOOTH); nav.say(if (ru) "Серия ${s.episode + 1}! Я принёс плед." else "Episode ${s.episode + 1}! I've brought a blanket.") }
             }, Modifier.weight(1f))
             Btn(t("+1 серия", "+1 episode"), { episode(s, nav, ctx, ru, at ?: System.currentTimeMillis()); nav.close() }, Modifier.weight(1f), kind = Kind.GOLD)
             Btn(t("−1", "−1"), { co.write { office.undoEpisode(s) } }, kind = Kind.GHOST, enabled = s.episode > 0)
@@ -450,16 +486,17 @@ fun ChooseSheet(c: Cinema, log: Boolean, nav: Nav) {
     Sheet(nav::close) {
         Text(if (log) t("Что посмотрел?", "What did you watch?") else t("Что ставим на проектор?", "What goes on the projector?"), style = T.Title)
         Text(if (log) t("Из афиши или найди новый.", "From the bill, or find another.") else t("Сеанс идёт столько, сколько длится фильм или серия. Потом — корешок.", "The show runs as long as the film or the episode. Then a stub."), style = T.Muted)
-        val films = c.watch.filter { it.kind == TKind.FILM }
+        val films = c.begun.filter { it.id != c.showing } + c.watch.filter { it.kind == TKind.FILM }
         for (f in films) Row(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface2).clickable {
-            if (log) nav.go(Overlay.Log(f.seance())) else { co.write { office.startSeance(f.seance()) }; nav.close(); nav.tab(Tab.BOOTH); nav.say(if (ru) "Гасим свет. Я сяду поближе к окошку." else "Lights down. I'll sit by the port.") }
+            if (log) nav.go(Overlay.Log(f.seance())) else if (c.s.seance != null) nav.toast(if (ru) "Сеанс уже идёт." else "A film is already on.") else { co.write { office.startSeance(f.seance()) }; nav.close(); nav.tab(Tab.BOOTH); nav.say(if (ru) "Гасим свет. Я сяду поближе к окошку." else "Lights down. I'll sit by the port.") }
         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PosterImage(f.title, f.genre, f.cover, 24, 34, Modifier.clip(R8.Sm), scale = 1.4.dp)
             Column(Modifier.weight(1f)) { Text(f.title, style = T.Name); Facts(f.year, f.country, f.minutes) }
         }
         // A series: an episode counted now, or the next one on the projector.
         for (s in c.running) Row(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface2).clickable {
-            if (log) { episode(s, nav, ctx, ru); nav.close() } else { co.write { office.startSeance(s.episodeSeance()) }; nav.close(); nav.tab(Tab.BOOTH); nav.say(if (ru) "Серия ${s.episode + 1}! Я принёс плед." else "Episode ${s.episode + 1}! I've brought a blanket.") }
+            if (log) { episode(s, nav, ctx, ru); nav.close() } else if (c.s.seance != null) nav.toast(if (ru) "Сеанс уже идёт." else "A show is already on.")
+            else if (!notYet(s, nav, ru)) { co.write { office.startSeance(s.episodeSeance()) }; nav.close(); nav.tab(Tab.BOOTH); nav.say(if (ru) "Серия ${s.episode + 1}! Я принёс плед." else "Episode ${s.episode + 1}! I've brought a blanket.") }
         }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PosterImage(s.title, s.genre, s.cover, 24, 34, Modifier.clip(R8.Sm), scale = 1.4.dp)

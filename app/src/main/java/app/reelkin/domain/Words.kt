@@ -452,11 +452,20 @@ object Words {
     }
 
     /** What the season [n] of a series is waiting for, or null when it's out or nothing is known. */
-    fun air(t: Title, ru: Boolean, now: Long = System.currentTimeMillis(), n: Int = t.season): String? = when (val a = Seasons.air(t, n, now)) {
+    fun air(t: Title, ru: Boolean, now: Long = System.currentTimeMillis(), n: Int = t.season): String? = (if (n == t.season) next(t, ru, now) else null) ?: when (val a = Seasons.air(t, n, now)) {
         is Air.On -> if (ru) "сезон $n выйдет ${day(a.at, true)}" else "season $n comes out ${day(a.at, false)}"
         Air.Later -> if (ru) "сезон $n ещё не вышел, даты пока нет" else "season $n isn't out yet, no date"
         Air.None -> if (ru) "сезона $n пока нет" else "no season $n yet"
         Air.Out, Air.Unknown -> null
+    }
+
+    /** The next episode isn't out yet (#28): «серия 6 выйдет 4 декабря», or «серия 6 ещё не вышла». */
+    fun next(t: Title, ru: Boolean, now: Long = System.currentTimeMillis()): String? {
+        // before the season's first episode the season's own line says it: «сезон 3 выйдет …»
+        if (t.episode == 0 || !Seasons.notOut(t, now)) return null
+        val e = t.episode + 1
+        return Seasons.nextDay(t, now)?.let { if (ru) "серия $e выйдет ${day(it, true)}" else "episode $e comes out ${day(it, false)}" }
+            ?: if (ru) "серия $e ещё не вышла" else "episode $e isn't out yet"
     }
 
     /** «вышло 3 сезона» / «3 seasons out», or null when unknown. */

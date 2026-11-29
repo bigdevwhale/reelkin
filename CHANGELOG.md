@@ -7,6 +7,21 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.12.0] - 2026-11-29
+
+### Added
+- **A film watched in parts (#29):** "Stop" on the projector now keeps the frame; the film moves to "Running", shows where it stopped, and "Go on" carries on from there. A part watched elsewhere can be noted on the film's card ("watched a part…"), or started over.
+
+### Fixed
+- **Episodes not out yet (#28):** a series knows the day of each episode of its season (MyShows or TVmaze); one not out yet can't go on the projector or be counted, and the series says when it comes ("episode 6 comes out 4 December"). Series added earlier ask for the days once when opened.
+- **A film on the projector stayed in "Waiting" (#27):** it shows under "Running" as now showing, its card leads to the booth, and no second show can be started over it.
+
+<!-- tg
+Фильм можно смотреть частями: «Прервать» запоминает кадр, фильм переходит в «Идут», а «Досмотреть» продолжает с того же места
+Серии, которые ещё не вышли, больше нельзя поставить на проектор или отметить – сериал подскажет, когда выйдет следующая
+Фильм на проекторе теперь сразу в «Идут», а не в «Ждут»
+-->
+
 ## [2.11.0] - 2026-11-27
 
 ### Added

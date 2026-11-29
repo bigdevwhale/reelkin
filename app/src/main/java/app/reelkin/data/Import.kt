@@ -53,13 +53,14 @@ object MyShows {
     /** The seasons of a show from its episodes: specials left out, each season starting on its first episode's day. */
     fun planOf(episodes: JSONArray?): List<SeasonPlan> {
         episodes ?: return emptyList()
-        val by = HashMap<Int, MutableList<Long?>>()
+        val by = HashMap<Int, MutableList<Pair<Int, Long?>>>()
         for (i in 0 until episodes.length()) {
             val e = episodes.optJSONObject(i) ?: continue
             if (e.optBoolean("isSpecial") || e.optInt("seasonNumber") <= 0 || e.optInt("episodeNumber") <= 0) continue
-            by.getOrPut(e.optInt("seasonNumber")) { ArrayList() } += Seasons.parseDay(e.optString("airDate").takeIf { !e.isNull("airDate") })
+            by.getOrPut(e.optInt("seasonNumber")) { ArrayList() } += e.optInt("episodeNumber") to Seasons.parseDay(e.optString("airDate").takeIf { !e.isNull("airDate") })
         }
-        return by.toSortedMap().map { (n, l) -> SeasonPlan(n, l.size, l.filterNotNull().minOrNull()) }
+        // each episode's day, in order (#28)
+        return by.toSortedMap().map { (n, l) -> val days = l.sortedBy { it.first }.map { it.second }; SeasonPlan(n, l.size, days.filterNotNull().minOrNull(), days) }
     }
 
     /** The seasons of a MyShows show; null when it didn't answer. */
