@@ -74,6 +74,7 @@ object Backup {
         .put("awards", JSONArray().apply { s.awards.forEach { put(JSONObject().put("year", it.year).put("cat", it.cat).put("title", it.title)) } })
         .put("goal", s.goal).put("goalSeasons", s.goalSeasons).put("pixelCovers", s.pixelCovers).putOpt("seance", s.seance?.json())
         .put("backdrop", s.backdrop).put("stubSort", s.stubSort)
+        .put("placed", JSONObject(s.placed as Map<*, *>)).put("room", s.room).put("swapped", JSONArray(s.swapped.sorted())).put("copies", JSONArray(s.copies)).put("framed", s.framed)
 
     /** Throws [Unreadable] if [text] is not a Reelkin backup this version can read. */
     fun decode(text: String): Everything {
@@ -116,6 +117,10 @@ object Backup {
                     awards = s.optJSONArray("awards")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Award(it.getInt("year"), it.getInt("cat"), it.getString("title")) } }.orEmpty(),
                     goal = s.optInt("goal", 52), goalSeasons = s.optInt("goalSeasons"), pixelCovers = s.optBoolean("pixelCovers"), seance = Seance.of(s.str("seance")),
                     backdrop = s.optString("backdrop"), stubSort = s.optString("stubSort"),
+                    placed = s.optJSONObject("placed")?.let { p -> p.keys().asSequence().associateWith { k -> p.optString(k) } }.orEmpty(),
+                    room = s.optString("room"), swapped = s.set("swapped"),
+                    copies = s.optJSONArray("copies")?.let { a -> (0 until a.length()).map { a.getString(it) }.filter { it.isNotEmpty() }.distinct() }.orEmpty(),
+                    framed = s.optString("framed"),
                 )
             }
             Everything(titles, tickets, episodes, pets, goals, s)

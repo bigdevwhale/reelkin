@@ -5,6 +5,8 @@ import app.reelkin.data.Form
 import app.reelkin.data.Genre
 import app.reelkin.data.Species
 import app.reelkin.data.Stage
+import app.reelkin.domain.Slot
+import app.reelkin.domain.Thing
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -36,21 +38,25 @@ data class BoothLook(
     val poster: Buf?,
     /** Colours of the last four films, for the stack of cans. */
     val cans: List<Int>,
-    val garland: Boolean,
-    val chair: Boolean,
-    val neon: Boolean,
-    val popcorn: Boolean,
+    /** What stands on each place (#30). */
+    val things: Map<Slot, Thing> = emptyMap(),
     val night: Boolean,
     /** The film on the projector, if any. */
     val seance: Genre?,
     /** The neon says ТИШЕ in Russian, HUSH in English. */
     val ru: Boolean = true,
-    val rug: Boolean = false,
-    val plant: Boolean = false,
-    val clock: Boolean = false,
-    /** The wallpaper's picture: room, room_green… */
+    /** The wallpaper's picture, or the room's: room, room_green… room_roof. */
     val wall: String = "room",
-)
+    /** What the marquee says: the cinema's name. */
+    val sign: String = "",
+    /** Under the open sky: no bulb on a cord, the moon instead. */
+    val outdoor: Boolean = false,
+) {
+    fun on(slot: Slot): Thing? = things[slot]
+    val seat: Thing? get() = things[Slot.SEAT]
+    /** A sign that glows: any neon or the marquee. */
+    val lit: Boolean get() = things[Slot.SIGN] != null
+}
 
 enum class Spot { PET, PROJECTOR, POSTER, CANS, POPCORN, PORT, NONE }
 
@@ -82,12 +88,26 @@ object Scenery {
         pics.getOrPut(name) { read(name)?.let { b -> val p = at(name); Pic(b, p?.getOrNull(0) ?: 0, p?.getOrNull(1) ?: 0) } }
     }
     /** The poster's window in the frame: x, y, w, h. */
-    val poster: IntArray by lazy { at("poster") ?: intArrayOf(92, 16, 24, 34) }
+    val poster: IntArray by lazy { at("poster") ?: intArrayOf(91, 15, 22, 34) }
     private val rooms = HashMap<String, Buf?>()
     fun room(file: String): Buf? = synchronized(rooms) { rooms.getOrPut(file) { read(file) ?: if (file != "room") read("room") else null } }
     /** Where the port is on a wallpaper, in art pixels: x, y, w, h. */
     fun port(file: String): IntArray = (if (file == "room") at("port") else at("port_" + file.removePrefix("room_"))) ?: at("port") ?: intArrayOf(160, 48, 9, 11)
     val stage: Buf? by lazy { read("stage") }
+
+    /** [name]'s picture gilded: its shades mapped onto gold, the dark outline kept. For the golden projector. */
+    fun gold(name: String): Pic? {
+        synchronized(pics) { if (pics.containsKey("gold:$name")) return pics["gold:$name"] }
+        val p = pic(name) ?: return null
+        val o = p.buf; val b = Buf(o.w, o.h, o.s)
+        val dark = hex(0x4A2A0C); val mid = hex(0xD09A28); val light = hex(0xFFF0B0)
+        for (i in o.d.indices) {
+            val c = o.d[i]; if (c ushr 24 == 0) continue
+            val l = (.3 * Buf.ch(c, 16) + .59 * Buf.ch(c, 8) + .11 * Buf.ch(c, 0)) / 255.0
+            b.d[i] = if (l < .1) c else { val k = (l * 1.7).coerceIn(0.0, 1.0).toFloat(); if (k < .5f) mix(dark, mid, k * 2) else mix(mid, light, (k - .5f) * 2) }
+        }
+        return Pic(b, p.x, p.y).also { synchronized(pics) { pics["gold:$name"] = it } }
+    }
 }
 
 /**
@@ -135,7 +155,7 @@ class BoothScene {
         px < 66 && py > 20 && py < 140 -> Spot.PROJECTOR
         px in POSTER_X - 4.0..POSTER_X + 28.0 && py in 8.0..54.0 -> Spot.POSTER
         px > 68 && px < 94 && py > 112 -> Spot.CANS
-        look.popcorn && px > 128 && px < 158 && py > 90 -> Spot.POPCORN
+        look.on(Slot.SNACK) != null && px > 128 && px < 158 && py > 90 -> Spot.POPCORN
         px > 156 -> Spot.PORT
         else -> Spot.NONE
     }
@@ -144,16 +164,16 @@ class BoothScene {
     fun draw(b: Buf, look: BoothLook, t: Double, dt: Double) {
         now = t
         port = Scenery.port(look.wall)
-        val key = listOf(look.poster, look.cans, look.neon, look.popcorn, look.chair, look.rug, look.plant, look.clock, look.wall)
+        val key = listOf(look.poster, look.cans, look.things, look.wall, look.outdoor, look.ru)
         if (key != bgKey) { drawBg(look); bgKey = key }
         b.copyFrom(bg)
         if (look.seance != null) ang += dt * 4.2
         val reels = Scenery.table.filter { it.first == "reel" }.map { it.second }
         if (reels.size == 2) for ((k, r) in reels.withIndex()) reel(b, r[0].toDouble(), r[1].toDouble(), r[2].toDouble(), if (k == 0) ang else ang * 1.27 + .4)
         else { reel(b, 26.0, 36.0, 14.0, ang); reel(b, 52.0, 46.0, 11.0, ang * 1.27 + .4) }
-        val chair = look.chair && !hatching
+        val chair = look.seat != null && !hatching
         update(look, t, dt)
-        val gy = if (chair && !walk && abs(x - CHAIR_X) < 2) 128 else 141
+        val gy = if (chair && !walk && abs(x - CHAIR_X) < 2) sitAt(look.seat) else 141
         if (look.species == null || look.stage == Stage.EGG || hatching) drawCan(b, look, t, gy) else {
             val m = when {
                 moodUntil > t -> mood
@@ -168,7 +188,7 @@ class BoothScene {
             if (m == Mood.SLEEP && Random.nextDouble() < dt * .8) zz += Z(x + 12, gy - 50.0, 0.0)
         }
         val mode = when { look.seance != null -> "seance"; look.night -> "night"; else -> "eve" }
-        light(b, lightMap(mode, look.neon))
+        light(b, lightMap(mode, look.lit, look.outdoor))
         glow(b, look, t, mode)
         zz.removeAll { z -> z.a += dt; z.a >= 3 }
         for (z in zz) {
@@ -180,7 +200,7 @@ class BoothScene {
     }
 
     private fun update(look: BoothLook, t: Double, dt: Double) {
-        val chair = look.chair
+        val chair = look.seat != null
         when {
             look.species == null || look.stage == Stage.EGG -> tx = CHAIR_X
             look.seance != null -> tx = if (chair) CHAIR_X else 118.0
@@ -256,38 +276,107 @@ class BoothScene {
         val (wx, wy, ww, wh) = Scenery.poster
         if (look.poster != null) b.blitScaled(look.poster, wx, wy, ww, wh) else b.rect(wx, wy, ww, wh, hex(0x2A1A26))
         Scenery.pic("frame")?.let { b.blit(it.buf, it.x, it.y) }
-        // the bulb on its cord
-        b.line(76, 0, 76, 11, hex(0x140A10)); b.rect(74, 11, 5, 3, hex(0x4A4048)); b.ell(76, 16, 2, 2, hex(0xE8D8A0))
-        if (look.clock) Scenery.pic("clock")?.let { b.blit(it.buf, it.x, it.y) }
-        if (look.rug) Scenery.pic("rug")?.let { b.blit(it.buf, it.x, it.y) }
-        if (look.plant) Scenery.pic("plant")?.let { b.blit(it.buf, it.x, it.y) }
-        Scenery.pic("projector")?.let { b.blit(it.buf, it.x, it.y) }
+        // the bulb on its cord; none under the sky
+        if (!look.outdoor) { b.line(76, 0, 76, 11, hex(0x140A10)); b.rect(74, 11, 5, 3, hex(0x4A4048)); b.ell(76, 16, 2, 2, hex(0xE8D8A0)) }
+        fun sprite(slot: Slot) { look.on(slot)?.sprite?.let { Scenery.pic(it) }?.let { b.blit(it.buf, it.x, it.y) } }
+        sprite(Slot.CLOCK); sprite(Slot.RUG); sprite(Slot.PLANT)
+        if (look.on(Slot.LIGHTS) == Thing.FLAGS) flags(b)
+        (if (look.on(Slot.PROJECTOR) == Thing.GOLD_PROJECTOR) Scenery.gold("projector") else Scenery.pic("projector"))?.let { b.blit(it.buf, it.x, it.y) }
         // the cans, last films on top
         val stack = Scenery.pic("cans")
         if (stack != null) b.blit(stack.buf, stack.x, stack.y) else {
             val cols = (List(4) { hex(0x6A5A62) } + look.cans).takeLast(4)
             for (k in 0 until 4) Icons.can(b, 80.0 + if (k % 2 == 1) 1 else -1, 136.0 - k * 5, cols[k])
         }
-        if (look.chair) Scenery.pic("chair")?.let { b.blit(it.buf, it.x, it.y) }
-        if (look.popcorn) Scenery.pic("popcorn")?.let { b.blit(it.buf, it.x, it.y) }
-        if (look.neon) { neon(b, hex(0x5A2A44), look.ru); b.rect(123, 23, 21, 1, hex(0x2A1A22)); b.rect(123, 32, 21, 1, hex(0x2A1A22)) }
+        sprite(Slot.SEAT); sprite(Slot.SNACK)
+        when (val sign = look.on(Slot.SIGN)) {
+            Thing.MARQUEE -> marqueeBox(b)
+            null -> {}
+            else -> { neon(b, sign, hex(0x5A2A44), look.ru); if (sign != Thing.NEON_STAR) { b.rect(123, 23, 23, 1, hex(0x2A1A22)); b.rect(123, 32, 23, 1, hex(0x2A1A22)) } }
+        }
     }
 
-    private fun neon(b: Buf, c: Int, ru: Boolean) {
-        var x = 126
-        for (g in if (ru) NEON else HUSH) { g.forEachIndexed { y, row -> row.forEachIndexed { i, ch -> if (ch == '1') b.p(x + i, 26 + y, c) } }; x += g[0].length + 1 }
+    /** The neon's letters (or its star) in [c]. */
+    private fun neon(b: Buf, sign: Thing, c: Int, ru: Boolean) {
+        val glyphs = when (sign) {
+            Thing.NEON_KINO -> if (ru) KINO else FILM
+            Thing.NEON_STAR -> listOf(STAR)
+            else -> if (ru) NEON else HUSH
+        }
+        val top = if (sign == Thing.NEON_STAR) 23 else 26
+        var x = if (sign == Thing.NEON_STAR) 130 else 126
+        for (g in glyphs) { g.forEachIndexed { y, row -> row.forEachIndexed { i, ch -> if (ch == '1') b.p(x + i, top + y, c) } }; x += g[0].length + 1 }
     }
+
+    /** The wire the lights hang on, on the fine grid. */
+    private fun wire(b: Buf) {
+        for (fx in 2 * F until 156 * F) { val x = fx / F.toDouble(); b.pf(fx, (wireY(x) * F).roundToInt(), hex(0x24141C)) }
+    }
+    private fun wireY(x: Double) = 4 + 4 * sin(Math.PI * ((x % 52) / 52.0))
+
+    /** Bunting on the wire where the lights would hang: little cloth flags, no glow. */
+    private fun flags(b: Buf) {
+        val cs = intArrayOf(hex(0xD8463E), hex(0xF0C048), hex(0x3E9AC8), hex(0x6AB85A), hex(0xE8E0D0))
+        wire(b)
+        for ((k, x) in (5 until 154 step 7).withIndex()) {
+            val y = wireY(x.toDouble()).roundToInt() + 1
+            val c = cs[k % cs.size]; val d = mix(c, hex(0x140810), .35f)
+            for (j in 0 until 5) { val half = (5 - j) / 2; for (i in -half..half) b.p(x + i, y + j, if (i == -half) d else c) }
+        }
+    }
+
+    /** The marquee's box: a dark board in a brass rim on two little brackets. */
+    private fun marqueeBox(b: Buf) {
+        b.rect(MQ_X - 1, MQ_Y - 1, MQ_W + 2, MQ_H + 2, hex(0x2A1408)); b.rect(MQ_X, MQ_Y, MQ_W, MQ_H, hex(0x8A6420)); b.rect(MQ_X + 2, MQ_Y + 2, MQ_W - 4, MQ_H - 4, hex(0x120A0E))
+    }
+
+    private val marqueeText = HashMap<String, Pair<BooleanArray, Int>>()
+    /** [text] as lit fine pixels, [MQ_H] - 4 art pixels tall: a mask and its width. */
+    private fun textMask(text: String): Pair<BooleanArray, Int> = marqueeText.getOrPut(text) {
+        val h = (MQ_H - 4) * F
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = false; textSize = h * 1.0f; color = android.graphics.Color.WHITE
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        }
+        val w = max(1, kotlin.math.ceil(paint.measureText(text)).toInt())
+        val bmp = androidx.core.graphics.createBitmap(w, h)
+        // capitals fill the board: their baseline on its bottom
+        android.graphics.Canvas(bmp).drawText(text, 0f, h - 1f, paint)
+        val px = IntArray(w * h); bmp.getPixels(px, 0, w, 0, 0, w, h); bmp.recycle()
+        BooleanArray(w * h) { (px[it] ushr 24) > 128 } to w
+    }
+
+    /** The marquee lit: running bulbs round the rim and the name crawling across. */
+    private fun marquee(b: Buf, look: BoothLook, t: Double) {
+        val bulbs = ArrayList<Pair<Int, Int>>()
+        for (x in MQ_X + 1 until MQ_X + MQ_W step 3) { bulbs += x to MQ_Y; bulbs += x to MQ_Y + MQ_H - 1 }
+        for (y in MQ_Y + 3 until MQ_Y + MQ_H - 2 step 3) { bulbs += MQ_X to y; bulbs += MQ_X + MQ_W - 1 to y }
+        val step = (t * 4).toInt()
+        for ((i, p) in bulbs.withIndex()) b.p(p.first, p.second, if ((i + step) % 3 == 0) hex(0x8A6420) else hex(0xFFE8A0))
+        val text = (look.sign.ifBlank { if (look.ru) "КИНО" else "CINEMA" }).uppercase() + "  ·  "
+        val (mask, w) = textMask(text)
+        val h = (MQ_H - 4) * F
+        val x0 = (MQ_X + 2) * F; val y0 = (MQ_Y + 2) * F; val vw = (MQ_W - 4) * F
+        val off = (t * 10 * F).toInt() % w
+        for (fx in 0 until vw) {
+            val col = (fx + off) % w
+            for (fy in 0 until h) if (mask[fy * w + col]) b.pf(x0 + fx, y0 + fy, hex(0xFFC840))
+        }
+    }
+
+    /** How high the pet sits on [seat]: the cushion of each. */
+    private fun sitAt(seat: Thing?): Int = when (seat) { Thing.SOFA -> 127; Thing.BEANBAG -> 125; else -> 128 }
 
     /** How lit each fine pixel is, dithered on the fine grid. */
-    private fun lightMap(mode: String, neon: Boolean): FloatArray = lights.getOrPut("$mode$neon${port.joinToString()}") {
+    private fun lightMap(mode: String, neon: Boolean, outdoor: Boolean): FloatArray = lights.getOrPut("$mode$neon$outdoor${port.joinToString()}") {
         val fw = W * F; val fh = H * F
         val L = FloatArray(fw * fh)
-        val amb = when (mode) { "eve" -> .42; "seance" -> .24; else -> .19 }
+        val amb = when (mode) { "eve" -> if (outdoor) .66 else .42; "seance" -> .24; else -> .19 }
         val (lx, ly) = LENS; val (px, py) = portC
         for (fy in 0 until fh) for (fx in 0 until fw) {
             val x = (fx + .5) / F; val y = (fy + .5) / F
             var l = amb
-            if (mode == "eve") l += 1.0 * max(0.0, 1 - hypot(x - 76.0, (y - 16) * 1.1) / 115).pow(1.25)
+            if (mode == "eve") l += if (outdoor) .3 * (1 - y / 150.0) else 1.0 * max(0.0, 1 - hypot(x - 76.0, (y - 16) * 1.1) / 115).pow(1.25)
             if (mode == "seance") {
                 l += .55 * max(0.0, 1 - hypot(x - 22.0, y - 70.0) / 38).pow(1.5)
                 if (x > lx) { val tt = (x - lx) / (px - lx); val yc = ly + (py - ly) * tt; l += .4 * max(0.0, 1 - abs(y - yc) / (9 + 16 * tt)) }
@@ -311,7 +400,8 @@ class BoothScene {
     }
 
     private fun glow(b: Buf, look: BoothLook, t: Double, mode: String) {
-        if (look.garland) {
+        if (look.on(Slot.LIGHTS) == Thing.LANTERNS) lanterns(b, t)
+        if (look.on(Slot.LIGHTS) == Thing.GARLAND) {
             val cs = intArrayOf(hex(0xFF5A6A), hex(0xFFD84A), hex(0x6AD0FF), hex(0x8AFF7A))
             // The wire on the fine grid, the bulbs a little rounder.
             for (fx in 2 * F until 156 * F) {
@@ -329,8 +419,12 @@ class BoothScene {
                 if (on) { b.pf(fx, fy + 1, hex(0xFFFFFF)); for (j in -2..6) for (k in -3..5) if (b.getF(fx + k, fy + j) != 0) b.pf(fx + k, fy + j, cs[i], .12f) }
             }
         }
-        if (look.neon) neon(b, if ((t * 7).toInt() % 37 == 0) hex(0x5A2A44) else hex(0xFF7AB0), look.ru)
-        if (mode == "eve") { b.ell(76, 16, 2, 2, hex(0xFFF8D0)); b.p(75, 15, hex(0xFFFFFF)) }
+        when (val sign = look.on(Slot.SIGN)) {
+            Thing.MARQUEE -> marquee(b, look, t)
+            null -> {}
+            else -> neon(b, sign, if ((t * 7).toInt() % 37 == 0) hex(0x5A2A44) else when (sign) { Thing.NEON_STAR -> hex(0xFFE07A); Thing.NEON_KINO -> hex(0x7AE8FF); else -> hex(0xFF7AB0) }, look.ru)
+        }
+        if (mode == "eve" && !look.outdoor) { b.ell(76, 16, 2, 2, hex(0xFFF8D0)); b.p(75, 15, hex(0xFFFFFF)) }
         if (look.seance != null) {
             val fl = .82 + .18 * sin(t * 37) * sin(t * 13)
             val fw = W * F
@@ -346,7 +440,37 @@ class BoothScene {
         }
     }
 
+    /** Paper lanterns on the wire, swaying a little, lit from inside. */
+    private fun lanterns(b: Buf, t: Double) {
+        val cs = intArrayOf(hex(0xFF8A3A), hex(0xF04848), hex(0xFFC848), hex(0xFF6A9A))
+        wire(b)
+        for ((k, x) in (10 until 150 step 18).withIndex()) {
+            val y = wireY(x.toDouble())
+            val cx = x + sin(t * 1.3 + k) * .6; val cy = y + 6
+            val c = cs[k % cs.size]
+            for (j in -9..9) for (i in -9..9) {
+                val d = hypot(i.toDouble(), j * 1.2)
+                if (d in 4.5..9.0) { val fx = ((cx + i) * F).roundToInt(); val fy = ((cy + j) * F).roundToInt(); if (dith(fx, fy, .3 * (1 - d / 9))) b.pf(fx, fy, c, .6f) }
+            }
+            b.line(x, y.roundToInt(), cx.roundToInt(), (cy - 3).roundToInt(), hex(0x24141C))
+            b.el(cx, cy, 4.0, 3.2, mix(c, hex(0x2A1010), .25f))
+            b.el(cx, cy, 3.4, 2.6, c)
+            b.el(cx - .5, cy - .3, 1.8, 1.4, mix(c, hex(0xFFF4C0), .6f))
+            b.rect(cx.roundToInt() - 1, (cy - 3.6).roundToInt(), 3, 1, hex(0x3A2418)); b.rect(cx.roundToInt() - 1, (cy + 3.2).roundToInt(), 3, 1, hex(0x3A2418))
+        }
+    }
+
     companion object {
+        /** The marquee's box on the wall, in art pixels. */
+        private const val MQ_X = 121
+        private const val MQ_Y = 20
+        private const val MQ_W = 36
+        private const val MQ_H = 13
+        private val KINO = listOf(listOf("1001", "1010", "1100", "1010", "1001"), listOf("1001", "1011", "1101", "1001", "1001"),
+            listOf("1001", "1001", "1111", "1001", "1001"), listOf("0110", "1001", "1001", "1001", "0110"))
+        private val FILM = listOf(listOf("111", "100", "110", "100", "100"), listOf("111", "010", "010", "010", "111"),
+            listOf("100", "100", "100", "100", "111"), listOf("10001", "11011", "10101", "10001", "10001"))
+        private val STAR = listOf("000010000", "000101000", "111000111", "100000001", "010000010", "001000100", "010010010", "010101010", "011000110")
         const val W = 174
         const val H = 150
         const val F = Buf.FINE

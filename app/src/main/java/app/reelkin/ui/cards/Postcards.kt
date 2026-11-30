@@ -22,7 +22,6 @@ import app.reelkin.data.DAY
 import app.reelkin.data.Genre
 import app.reelkin.data.Stage
 import app.reelkin.domain.Cinema
-import app.reelkin.domain.Decor
 import app.reelkin.domain.Filter
 import app.reelkin.domain.Span
 import app.reelkin.domain.Stats
@@ -219,8 +218,7 @@ object Postcards {
             species = pt?.species, stage = if (pt != null && !pt.pet.hatched) Stage.EGG else pt?.stage ?: Stage.EGG,
             shiny = pt?.pet?.shiny == true, form = pt?.form, hatch = pt?.let { (it.fed / Stage.BABY.from.toFloat()).coerceIn(0f, 1f) } ?: 0f,
             poster = fav?.let { poster(ctx, it.title, it.genre, it.cover, app.reelkin.ui.art.Scenery.poster[2], app.reelkin.ui.art.Scenery.poster[3]) }, cans = c.seats.takeLast(4).map { hex(it.genre.color.toLong()) },
-            garland = c.has(Decor.GARLAND), chair = c.has(Decor.CHAIR), neon = c.has(Decor.NEON), popcorn = c.has(Decor.POPCORN),
-            rug = c.has(Decor.RUG), plant = c.has(Decor.PLANT), clock = c.has(Decor.CLOCK), wall = c.wall.file,
+            things = c.placed, wall = c.backdropFile, sign = c.s.cinema, outdoor = c.room != app.reelkin.domain.Room.BOOTH,
             night = false, seance = null, ru = ru,
         )
         val b = Buf(BoothScene.W, BoothScene.H, BoothScene.F)

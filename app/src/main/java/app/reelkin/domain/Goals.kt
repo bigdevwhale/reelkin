@@ -162,10 +162,13 @@ object Quests {
     /** This week's id, so a task taken is taken for the week. */
     fun weekId(c: Cinema): String { val cal = Calendar.getInstance().apply { timeInMillis = c.now; firstDayOfWeek = Calendar.MONDAY; minimalDaysInFirstWeek = 4 }; return "${cal.getWeekYear()}-${cal.get(Calendar.WEEK_OF_YEAR)}" }
 
-    /** Three tasks a week, the same three all week. */
+    /** The week's tasks in the order they come up: the first three not swapped away are the week's (#30). */
+    fun order(id: String): List<Quest> = Quest.entries.sortedBy { hash(id + it.name) }
+
+    /** Three tasks a week, the same three all week, but for those swapped for the next in line. */
     fun of(c: Cinema): List<QuestState> {
         val id = weekId(c)
-        val pick = Quest.entries.sortedBy { hash(id + it.name) }.take(3)
+        val pick = order(id).filter { "$id:${it.name}" !in c.s.swapped }.take(3)
         val cal = Calendar.getInstance().apply { timeInMillis = c.now; firstDayOfWeek = Calendar.MONDAY; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0); set(Calendar.DAY_OF_WEEK, Calendar.MONDAY) }
         if (cal.timeInMillis > c.now) cal.add(Calendar.DAY_OF_YEAR, -7)
         val w = Window(c, cal.timeInMillis, Long.MAX_VALUE)
@@ -183,6 +186,12 @@ object Quests {
             }
             QuestState(q, Progress(have, q.need))
         }
+    }
+
+    /** Whether [q] can still be swapped: not done, not taken, and there's another task to come up instead. */
+    fun canSwap(c: Cinema, q: QuestState): Boolean {
+        val id = weekId(c)
+        return !q.p.done && "$id:${q.q.name}" !in c.s.claimed && order(id).count { "$id:${it.name}" !in c.s.swapped } > 3
     }
 
     fun name(q: Quest, ru: Boolean) = when (q) {

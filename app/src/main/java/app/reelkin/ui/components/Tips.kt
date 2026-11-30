@@ -54,8 +54,8 @@ private fun text(tip: Tip, ru: Boolean): Pair<String, List<String>> = if (ru) wh
         "«Как открыть» — условие и сколько осталось. Открытую коробку можно забрать в будку.")
     Tip.PET -> "Карточка питомца" to listOf("Здесь его имя — его можно поменять, — стадии роста, любимое, характер и форма.",
         "Любимое кино кормит в полтора раза сытнее и приносит попкорн. Взрослый навсегда принимает форму по тому, чем его кормили.")
-    Tip.SHOP -> "Это буфет" to listOf("Попкорн приходит за фильмы, серии, задания недели и цели. Здесь он тратится на вещи и обои для будки.",
-        "Убранная вещь возвращает попкорн целиком, так что пробовать можно смело.")
+    Tip.SHOP -> "Это буфет" to listOf("Попкорн приходит за фильмы, серии, задания недели и цели. Здесь он тратится на вещи, обои и комнаты, копии любимых фильмов и трофеи.",
+        "На каждом месте в будке стоит одна вещь: купленное остаётся твоим, его можно поменять в любой момент. Примерить можно бесплатно.")
     Tip.MENU -> "Что делаем?" to listOf("Отсюда — всё главное: отметить фильм, начать сеанс, спросить питомца, что посмотреть, добавить в афишу.",
         "Внизу — сериалы, которые идут: «+1» отмечает следующую серию.")
     Tip.GOALS -> "Каталог целей" to listOf("Отметь сколько угодно целей — от «4 фильма за месяц» до «кино 7 дней подряд» — и добавь разом.",
@@ -87,8 +87,8 @@ private fun text(tip: Tip, ru: Boolean): Pair<String, List<String>> = if (ru) wh
         "«How it opens» says what it takes and how much is left. An open can goes to the booth.")
     Tip.PET -> "The pet's card" to listOf("Its name (change it if you like), its stages, favourites, nature and form.",
         "Favourite films feed it one and a half times as much and pay popcorn. Grown up, it takes a form for good from what it ate.")
-    Tip.SHOP -> "This is the buffet" to listOf("Popcorn comes for films, episodes, weekly tasks and goals. Here it buys things and wallpaper for the booth.",
-        "Taking a thing away pays all its popcorn back, so try anything.")
+    Tip.SHOP -> "This is the buffet" to listOf("Popcorn comes for films, episodes, weekly tasks and goals. Here it buys things, wallpaper and rooms, copies of films you love, and trophies.",
+        "Each place in the booth holds one thing: what you buy stays yours to swap any time. Trying on is free.")
     Tip.MENU -> "What now?" to listOf("Everything that matters: log a film, start a show, ask the pet what to watch, add to the bill.",
         "Below are your running series: «+1» logs the next episode.")
     Tip.GOALS -> "Goals to pick" to listOf("Tick as many as you like, from «4 films a month» to «films 7 days in a row», and add them at once.",

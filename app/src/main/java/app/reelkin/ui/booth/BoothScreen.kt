@@ -41,12 +41,12 @@ import app.reelkin.data.Status
 import app.reelkin.data.Stage
 import app.reelkin.data.Title
 import app.reelkin.domain.Cinema
-import app.reelkin.domain.Decor
 import app.reelkin.domain.Words
 import app.reelkin.domain.gains
 import app.reelkin.ui.LocalRu
 import app.reelkin.ui.Nav
 import app.reelkin.ui.Overlay
+import app.reelkin.ui.ShopTab
 import app.reelkin.ui.Tab
 import app.reelkin.ui.art.Art
 import app.reelkin.ui.art.BoothLook
@@ -73,22 +73,24 @@ import java.util.Calendar
 import kotlin.random.Random
 
 /** The booth as the cinema has it now; [bought] and [wall] stand in for what's bought, for trying things on in the buffet. */
-fun lookOf(c: Cinema, ctx: android.content.Context, ru: Boolean, bought: Set<Decor>? = null, wall: app.reelkin.domain.Wall? = null): BoothLook {
+/** What the booth shows; [things], [wall] and [room] given are what's being tried on in the buffet. */
+fun lookOf(c: Cinema, ctx: android.content.Context, ru: Boolean, things: Map<app.reelkin.domain.Slot, app.reelkin.domain.Thing>? = null,
+           wall: app.reelkin.domain.Wall? = null, room: app.reelkin.domain.Room? = null): BoothLook {
     val p = c.pet
-    val fav = c.favourite
+    val fav = c.framed
     // paused (#21): an interval, the lights up and the reels still
     val seance = c.s.seance?.takeIf { it.on }
-    fun has(d: Decor) = bought?.contains(d) ?: c.has(d)
+    val trying = things != null
+    val r = room ?: c.room
     return BoothLook(
         species = p?.species,
         stage = if (p != null && !p.pet.hatched) Stage.EGG else p?.stage ?: Stage.EGG,
-        shiny = p?.pet?.shiny == true, form = p?.form, windup = if (bought != null) 0f else c.windup,
+        shiny = p?.pet?.shiny == true, form = p?.form, windup = if (trying) 0f else c.windup,
         hatch = p?.let { (it.fed / Stage.BABY.from.toFloat()).coerceIn(0f, 1f) } ?: 0f,
         poster = fav?.let { poster(ctx, it.title, it.genre, it.cover, app.reelkin.ui.art.Scenery.poster[2], app.reelkin.ui.art.Scenery.poster[3]) },
         cans = c.seats.takeLast(4).map { hex(it.genre.color.toLong()) },
-        garland = has(Decor.GARLAND), chair = has(Decor.CHAIR), neon = has(Decor.NEON), popcorn = has(Decor.POPCORN),
-        rug = has(Decor.RUG), plant = has(Decor.PLANT), clock = has(Decor.CLOCK), wall = (wall ?: c.wall).file,
-        night = bought == null && isNight(c.now) && seance == null, seance = if (bought != null) null else seance?.genre, ru = ru,
+        things = things ?: c.placed, wall = r.file ?: (wall ?: c.wall).file, sign = c.s.cinema, outdoor = r != app.reelkin.domain.Room.BOOTH,
+        night = !trying && isNight(c.now) && seance == null, seance = if (trying) null else seance?.genre, ru = ru,
     )
 }
 
@@ -327,7 +329,7 @@ private fun Actions(c: Cinema, nav: Nav) {
         Action(app.reelkin.R.drawable.act_log, t("Посмотрел", "Watched")) { nav.go(Overlay.Choose(true)) }
         Action(app.reelkin.R.drawable.act_pick, t("Что ставим", "What's on")) { nav.go(Overlay.Pick) }
         Action(app.reelkin.R.drawable.act_can, t("Питомцы", "Pets"), badge = c.newCans.size.takeIf { it > 0 }?.toString()) { nav.go(Overlay.Pets) }
-        Action(app.reelkin.R.drawable.act_buffet, t("Буфет", "Buffet")) { nav.go(Overlay.Shop) }
+        Action(app.reelkin.R.drawable.act_buffet, t("Буфет", "Buffet")) { nav.go(Overlay.Shop()) }
     }
 }
 
@@ -362,11 +364,11 @@ private fun tap(spot: Spot, c: Cinema, nav: Nav, scene: BoothScene, ru: Boolean,
             c.s.seance != null -> nav.say(if (ru) "Не трогай, лампа горячая!" else "Careful, the lamp's hot!")
             else -> nav.go(Overlay.Choose(false))
         }
-        Spot.POSTER -> c.favourite?.let { nav.go(Overlay.Stub(it.id)) }
-        Spot.CANS -> nav.tab(Tab.BILL)
-        Spot.POPCORN -> nav.go(Overlay.Shop)
+        Spot.POSTER -> c.framed?.let { nav.go(Overlay.Stub(it.id)) }
+        Spot.CANS -> nav.go(Overlay.Shop(ShopTab.COPIES))
+        Spot.POPCORN -> nav.go(Overlay.Shop())
         Spot.PORT -> nav.saga(2)
-        Spot.NONE -> nav.go(Overlay.Shop)
+        Spot.NONE -> nav.go(Overlay.Shop())
     }
 }
 

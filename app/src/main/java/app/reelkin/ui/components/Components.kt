@@ -2,6 +2,7 @@ package app.reelkin.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -209,7 +210,7 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
 
 /** A sheet from the bottom over a dim layer; tap outside, swipe down or back closes it. */
 @Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(onDismiss: () -> Unit, header: (@Composable ColumnScope.() -> Unit)? = null, page: Any? = null, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onDismiss)
     val close = t("Закрыть", "Close")
     Box(Modifier.fillMaxSize().background(Color(0xC00A060C)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss).imePadding(), contentAlignment = Alignment.BottomCenter) {
@@ -230,7 +231,9 @@ fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
                     }
                 }
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            // A header stays put while the rest scrolls under it; another [page] starts from the top.
+            if (header != null) Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
+            Column(Modifier.verticalScroll(remember(page) { ScrollState(0) }).padding(start = 20.dp, end = 20.dp, top = if (header != null) 8.dp else 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         }
     }
 }

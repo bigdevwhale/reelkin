@@ -44,7 +44,8 @@ class BackupTest {
         goals = listOf(Goal(id = 1, kind = GoalKind.GENRE, target = 12, period = Period.ONCE, ref = "NOIR", created = 1, until = 99, archived = true)),
         settings = Settings(onboarded = true, petName = "Кот", species = Species.OWL, shiny = true, pet = 2, tips = setOf("BOOTH", "BILL"), wall = "STARS", claimed = setOf("2800:FILM"),
             cinema = "ЛУНА", spent = 40, bought = setOf("lamp"), awards = listOf(Award(2025, 1, "Alien")), goal = 30, goalSeasons = 4, pixelCovers = true,
-            seance = Seance("Stalker", 161, Genre.SCIFI, 1979, "SU", "c.jpg", 4, false, 555, "", "DRAMA"), backdrop = "own", backdropStamp = 77, stubSort = "STARS"),
+            seance = Seance("Stalker", 161, Genre.SCIFI, 1979, "SU", "c.jpg", 4, false, 555, "", "DRAMA"), backdrop = "own", backdropStamp = 77, stubSort = "STARS",
+            placed = mapOf("SEAT" to "SOFA", "LIGHTS" to ""), room = "ROOF", swapped = setOf("2800:OLD"), copies = listOf("heat", "lost · сезон 1, часть 2"), framed = "heat"),
     )
 
     @Test fun everythingComesBackAsItWent() {

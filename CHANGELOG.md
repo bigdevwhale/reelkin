@@ -7,6 +7,34 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.13.0] - 2026-11-30
+
+### Added
+- **More to spend popcorn on (#30):** the buffet has four pages now.
+  - **Things:** each place in the booth (lights, seat, sign, snacks, rug, plant, clock) holds one thing at a time, so the room never fills up. Each place has new things besides the old one: bunting and paper lanterns, an emerald loveseat and a bean bag, «КИНО» and star neons, a soda fountain and a candy floss cart, a film-strip rug and a striped runner, a cactus and a fiddle-leaf fig, a cuckoo clock and a sunburst clock. What's bought stays yours to put up and take down for free.
+  - **Walls:** besides the wallpaper, a whole room to move to: a rooftop cinema under the stars. Your things come along.
+  - **Reels:** copies of the films and seasons you've watched, a collection that never fills up. Each costs a little more than the last, one you loved (five stars or a rewatch) half. Any copy's poster can hang in the booth's frame; the film cans in the booth lead here.
+  - **Trophies:** your cinema's name in lights on a running marquee, a golden projector, and a shine for the pet in the booth.
+- **Swap a weekly task:** the ↻ by a task not to your taste offers another one for popcorn, dearer with each swap that week.
+
+### Changed
+- Taking a thing down no longer pays its popcorn back: it goes in the cupboard, and putting it up again is free.
+- The buffet's booth stays in sight while the list scrolls, and each page opens at its top.
+
+### Fixed
+- The poster in the booth's frame ran over the frame's right edge.
+
+<!-- tg
+Попкорну есть куда деться: в буфете новые вещи для каждого места в будке – они заменяют друг друга и не захламляют комнату
+Кино на крыше – новая комната под звёздами; вещи переезжают вместе с тобой
+Плёнки – копии просмотренных фильмов и сезонов в коллекцию, любой постер можно повесить в рамку
+Трофеи: название кинотеатра бегущей строкой, золотой проектор и блеск для питомца. А задание недели теперь можно заменить
+-->
+
+<!-- play-en
+More to spend popcorn on. The buffet has new things for every place in the booth: they swap for each other, and what you've bought you can change for free. A new room: a rooftop cinema under the stars. Reels: a collection of copies of films you've watched, any poster can hang in the frame. Trophies: your cinema's name in lights, a golden projector and a shine for your pet. And a weekly task can now be swapped.
+-->
+
 ## [2.12.1] - 2026-11-29
 
 ### Fixed

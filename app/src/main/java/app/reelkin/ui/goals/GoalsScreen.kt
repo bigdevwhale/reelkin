@@ -38,6 +38,7 @@ import app.reelkin.data.Period
 import app.reelkin.domain.Cinema
 import app.reelkin.domain.Goals
 import app.reelkin.domain.Quests
+import app.reelkin.domain.Swaps
 import app.reelkin.domain.Words
 import app.reelkin.ui.LocalRu
 import app.reelkin.ui.Nav
@@ -54,6 +55,11 @@ import app.reelkin.ui.components.t
 import app.reelkin.ui.theme.C
 import app.reelkin.ui.theme.R8
 import app.reelkin.ui.theme.T
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /** The little glyph a goal of this kind goes with. */
 fun goalIcon(k: GoalKind): Int = when (k) {
@@ -144,23 +150,48 @@ fun GoalCatalogue(c: Cinema, nav: Nav) {
 fun QuestList(c: Cinema, nav: Nav) {
     val ru = LocalRu.current
     val co = LocalContext.current.container
+    // The task whose swap is being asked about: the price shows only then, with a yes and a no (#30).
+    var asking by remember { mutableStateOf<String?>(null) }
     for (q in c.quests) {
         val id = "${c.weekId}:${q.q.name}"
         val claimed = id in c.s.claimed
-        Row(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface).border(1.dp, if (q.p.done && !claimed) C.gold else C.line, R8.Md).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(Quests.name(q.q, ru), style = T.Strong.copy(color = if (claimed) C.faint else C.ink))
-                Bar(q.p.part, Modifier.fillMaxWidth().padding(top = 6.dp), color = if (claimed) C.line else C.gold)
-                Text("${q.p.have.coerceAtMost(q.p.need)} / ${q.p.need}", style = T.Small, modifier = Modifier.padding(top = 2.dp))
+        val swap = Quests.canSwap(c, q)
+        Column(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface).border(1.dp, if (q.p.done && !claimed) C.gold else C.line, R8.Md).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(Quests.name(q.q, ru), style = T.Strong.copy(color = if (claimed) C.faint else C.ink))
+                    Bar(q.p.part, Modifier.fillMaxWidth().padding(top = 6.dp), color = if (claimed) C.line else C.gold)
+                    Text("${q.p.have.coerceAtMost(q.p.need)} / ${q.p.need}", style = T.Small, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (swap) Box(Modifier.size(34.dp).clip(CircleShape).background(if (asking == id) C.goldSoft else Color.Transparent)
+                    .clickable { asking = if (asking == id) null else id }.semantics { contentDescription = if (ru) "Другое задание" else "Another task" },
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Autorenew, null, Modifier.size(18.dp), tint = if (asking == id) C.gold else C.faint)
+                }
+                when {
+                    claimed -> Text(t("получено", "taken"), style = T.Small)
+                    q.p.done -> Btn("+${q.q.reward}", {
+                        co.write { settings.update { it.copy(claimed = it.claimed + id) } }
+                        nav.toast(if (ru) "+${q.q.reward} попкорна" else "+${q.q.reward} popcorn")
+                    }, kind = Kind.GOLD, small = true)
+                    else -> Text("+${q.q.reward}", style = T.Small.copy(color = C.gold))
+                }
             }
-            when {
-                claimed -> Text(t("получено", "taken"), style = T.Small)
-                q.p.done -> Btn("+${q.q.reward}", {
-                    co.write { settings.update { it.copy(claimed = it.claimed + id) } }
-                    nav.toast(if (ru) "+${q.q.reward} попкорна" else "+${q.q.reward} popcorn")
-                }, kind = Kind.GOLD, small = true)
-                else -> Text("+${q.q.reward}", style = T.Small.copy(color = C.gold))
+            if (swap && asking == id) {
+                val price = c.swapPrice
+                val can = c.popcorn >= price
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (can) (if (ru) "Другое задание за $price 🍿?" else "Another task for $price 🍿?")
+                        else (if (ru) "Замена стоит $price 🍿 — пока не хватает" else "A swap costs $price 🍿 — not enough yet"),
+                        style = T.Small, modifier = Modifier.weight(1f))
+                    if (can) Btn(t("Заменить", "Swap"), {
+                        asking = null
+                        co.write { settings.update { s -> val week = s.swapped.count { it.startsWith("${c.weekId}:") }
+                            if (id in s.swapped) s else s.copy(swapped = s.swapped + id, spent = s.spent + Swaps.price(week)) } }
+                        nav.toast(if (ru) "Задание заменено" else "Task swapped")
+                    }, kind = Kind.GOLD, small = true)
+                    Btn(t("Нет", "No"), { asking = null }, kind = Kind.GHOST, small = true)
+                }
             }
         }
     }

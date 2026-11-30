@@ -46,7 +46,6 @@ import app.reelkin.data.Air
 import app.reelkin.data.Ticket
 import app.reelkin.data.Title
 import app.reelkin.domain.Cinema
-import app.reelkin.domain.Decor
 import app.reelkin.domain.Gains
 import app.reelkin.domain.Mood
 import app.reelkin.domain.Picker
@@ -704,125 +703,6 @@ internal fun lovesWhy(sp: app.reelkin.data.Species, ru: Boolean): String {
     else if (sp.series) (if (ru) "Он со сериальной полки: фильмы ест как обычно, а такие серии идут в зачёт в полтора раза."
         else "It's from the series shelf: it eats films as usual, and such episodes count one and a half times.")
     else if (ru) "Тут дело не в жанре, а в том, как ты смотришь: это засчитывается любому фильму." else "It's not about the genre but the way you watch: any film can count."
-}
-
-/* ---------------- the buffet ---------------- */
-
-@Composable
-fun ShopSheet(c: Cinema, nav: Nav) {
-    val ru = LocalRu.current
-    val ctx = LocalContext.current
-    val co = ctx.container
-    // What's on show in the booth above: bought things, plus or minus what's being tried.
-    var trying by remember { mutableStateOf(Decor.entries.filter { c.has(it) }.toSet()) }
-    var wallTry by remember { mutableStateOf(c.wall) }
-    LaunchedEffect(c.s.bought) { trying = trying + Decor.entries.filter { c.has(it) } }
-    val preview = remember { app.reelkin.ui.art.BoothScene() }
-    val look = remember(trying, wallTry, c) { app.reelkin.ui.booth.lookOf(c, ctx, ru, trying, wallTry) }
-    Sheet(nav::close) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Буфет", "Buffet"), style = T.Title, modifier = Modifier.weight(1f))
-            Text("🍿 ${c.popcorn}", style = T.Strong.copy(color = C.gold), modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(C.goldSoft).padding(horizontal = 12.dp, vertical = 5.dp))
-        }
-        app.reelkin.ui.components.FirstVisit(app.reelkin.ui.components.Tip.SHOP, c.s)
-        Box(Modifier.fillMaxWidth().clip(R8.Lg).border(1.dp, C.line, R8.Lg)) {
-            app.reelkin.ui.art.PixelCanvas(app.reelkin.ui.art.BoothScene.W, app.reelkin.ui.art.BoothScene.H, Modifier.fillMaxWidth(), fine = app.reelkin.ui.art.BoothScene.F) { b, tick ->
-                preview.draw(b, look, tick * Art.FRAME_MS / 1000.0, Art.FRAME_MS / 1000.0)
-            }
-            val tried = trying.count { !c.has(it) } + if (wallTry != c.wall) 1 else 0
-            if (tried > 0) Text(if (ru) "примерка · $tried" else "trying on · $tried", style = T.Small.copy(color = C.onGold),
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(C.gold).padding(horizontal = 10.dp, vertical = 3.dp))
-        }
-        Text(t("Нажми на вещь — она появится в будке на примерку. Понравится — купи.", "Tap a thing to try it in the booth. Like it? Buy it."), style = T.Small)
-        Text(t("Попкорн: 10 за фильм, 3 за серию, 15 за финал сезона, ещё 5 за пасхалку и пересмотр. Убранное возвращает попкорн целиком.",
-            "Popcorn: 10 a film, 3 an episode, 15 a season finale, 5 more for a post-credits scene or a rewatch. Anything taken away pays it all back."), style = T.Small)
-        Text(t("Для будки", "For the booth").uppercase(), style = T.Eyebrow)
-        for (row in Decor.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (d in row) {
-                val has = c.has(d)
-                val (n, about) = when (d) {
-                    Decor.GARLAND -> t("Гирлянда", "String lights") to t("мигает над проектором", "twinkles over the projector")
-                    Decor.CHAIR -> t("Бархатное кресло", "Velvet armchair") to t("смотреть сидя", "to watch sitting down")
-                    Decor.NEON -> t("Неон «ТИШЕ»", "«HUSH» neon") to t("розовый, моргает", "pink, flickers")
-                    Decor.POPCORN -> t("Попкорн-машина", "Popcorn machine") to t("у окошка в зал", "by the port")
-                    Decor.RUG -> t("Ковёр с бобиной", "A reel rug") to t("красный, с каймой", "red, gold-edged")
-                    Decor.PLANT -> t("Монстера", "A monstera") to t("в латунном горшке", "in a brass pot")
-                    Decor.CLOCK -> t("Часы на стене", "A wall clock") to t("к началу сеанса", "for showtime")
-                }
-                ShopItem(n, about, has, d.price, c.popcorn >= d.price, Modifier.weight(1f), trying = d in trying && !has, onTry = { if (!has) trying = if (d in trying) trying - d else trying + d }, picture = { DecorPicture(d) }) {
-                    if (has) trying = trying - d
-                    co.write { settings.update { s -> if (has) s.copy(bought = s.bought - d.name, spent = s.spent - d.price) else s.copy(bought = s.bought + d.name, spent = s.spent + d.price) } }
-                    if (!has) { nav.scene.burst(); nav.say(if (d == Decor.CHAIR) (if (ru) "Моё кресло! Никому не отдам." else "My chair! Nobody else's.") else (if (ru) "Красиво. Совсем как в настоящем кинотеатре." else "Lovely. Just like a real picture house.")) }
-                }
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-        Text(t("Обои", "Wallpaper").uppercase(), style = T.Eyebrow, modifier = Modifier.padding(top = 6.dp))
-        for (row in app.reelkin.domain.Wall.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (w in row) {
-                val has = c.has(w); val on = c.wall == w
-                val n = when (w) {
-                    app.reelkin.domain.Wall.PLUM -> t("Сливовые", "Plum damask")
-                    app.reelkin.domain.Wall.GREEN -> t("Зелёный бархат", "Green velvet")
-                    app.reelkin.domain.Wall.NAVY -> t("Звёздная ночь", "Starry night")
-                    app.reelkin.domain.Wall.DECO -> t("Ар-деко", "Art deco")
-                    app.reelkin.domain.Wall.BRICK -> t("Кирпич", "Brick")
-                }
-                val room = remember(w) { app.reelkin.ui.art.Scenery.room(w.file) }
-                Column(Modifier.weight(1f).clip(R8.Lg).background(C.surface2).then(if (on) Modifier.border(2.dp, C.gold, R8.Lg) else if (wallTry == w) Modifier.border(2.dp, C.velvet, R8.Lg) else Modifier)
-                    .clickable { wallTry = w; if (has && !on) co.write { settings.update { it.copy(wall = w.name) } } }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (room != null) BufImage(room, Modifier.clip(R8.Md), scale = .85.dp)
-                    Text(n, style = T.Strong, maxLines = 1)
-                    when {
-                        on -> Text(t("на стенах", "on the walls"), style = T.Small.copy(color = C.gold))
-                        has -> Text(t("поклеить", "put up"), style = T.Small.copy(color = C.ink))
-                        else -> Btn("${w.price} 🍿", {
-                            co.write { settings.update { s -> s.copy(bought = s.bought + ("WALL_" + w.name), spent = s.spent + w.price, wall = w.name) } }
-                            nav.scene.burst(); nav.say(if (ru) "Новые обои! Пахнет клеем и попкорном." else "New wallpaper! Smells of glue and popcorn.")
-                        }, Modifier.fillMaxWidth(), kind = Kind.GOLD, small = true, enabled = c.popcorn >= w.price)
-                    }
-                }
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-/** A thing for sale: its picture on a soft stage, name, a word on it, and the price or a way to take it back. */
-@Composable
-private fun ShopItem(name: String, about: String, has: Boolean, price: Int, can: Boolean, modifier: Modifier, trying: Boolean = false, onTry: () -> Unit = {}, picture: @Composable () -> Unit, onClick: () -> Unit) {
-    Column(modifier.clip(R8.Lg).background(C.surface2).then(if (has) Modifier.border(2.dp, C.gold.copy(alpha = .7f), R8.Lg) else if (trying) Modifier.border(2.dp, C.velvet, R8.Lg) else Modifier)
-        .clickable(onClick = onTry).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().height(96.dp).clip(R8.Md).background(C.surface), contentAlignment = Alignment.Center) { picture() }
-        Text(name, style = T.Strong, maxLines = 1)
-        Text(if (trying) t("на примерке", "trying on") else about, style = T.Small.copy(color = if (trying) C.velvet else C.muted), maxLines = 1)
-        Btn(if (has) t("убрать", "take away") else "$price 🍿", onClick, Modifier.fillMaxWidth().padding(top = 4.dp), kind = if (has) Kind.GHOST else Kind.GOLD, small = true, enabled = has || can)
-    }
-}
-
-/** What a thing looks like: its picture from the booth, or, for the lights and the neon, drawn here. */
-@Composable
-private fun DecorPicture(d: Decor) {
-    val file = when (d) { Decor.CHAIR -> "chair"; Decor.POPCORN -> "popcorn"; Decor.RUG -> "rug"; Decor.PLANT -> "plant"; Decor.CLOCK -> "clock"; else -> null }
-    val pic = remember(file) { file?.let { app.reelkin.ui.art.Scenery.pic(it) } }
-    if (pic != null) {
-        val k = minOf(80f / pic.buf.h, 140f / pic.buf.w).coerceAtMost(2.4f)
-        BufImage(pic.buf, scale = k.dp)
-        return
-    }
-    if (d == Decor.NEON) Text(t("ТИШЕ", "HUSH"), style = T.Title.copy(color = androidx.compose.ui.graphics.Color(0xFFFF7AB0),
-        shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color(0xFFFF3A8A), blurRadius = 18f)))
-    else Canvas(Modifier.fillMaxWidth().height(60.dp)) {
-        val cols = listOf(0xFFFF5A6A, 0xFFFFD84A, 0xFF6AD0FF, 0xFF8AFF7A).map { androidx.compose.ui.graphics.Color(it) }
-        val n = 9
-        var prev: Offset? = null
-        for (i in 0 until n) {
-            val x = size.width * (i + .5f) / n; val y = size.height * (.3f + .25f * kotlin.math.sin(i * 0.9f))
-            prev?.let { drawLine(C.line, it, Offset(x, y), 3f) }
-            prev = Offset(x, y)
-            drawCircle(cols[i % 4].copy(alpha = .3f), 14f, Offset(x, y + 10f)); drawCircle(cols[i % 4], 7f, Offset(x, y + 10f))
-        }
-    }
 }
 
 /* ---------------- the year's awards ---------------- */

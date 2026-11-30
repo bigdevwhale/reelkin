@@ -48,9 +48,9 @@ fun Onboarding() {
     var page by rememberSaveable { mutableIntStateOf(0) }
     val scene = remember { BoothScene() }
     val look = when (page) {
-        0 -> BoothLook(Species.CAT, Stage.EGG, hatch = .6f, poster = null, cans = emptyList(), garland = true, chair = false, neon = false, popcorn = false, night = false, seance = null, ru = ru)
-        1 -> BoothLook(Species.FOX, Stage.YOUNG, poster = null, cans = emptyList(), garland = true, chair = false, neon = false, popcorn = false, night = false, seance = app.reelkin.data.Genre.ANIMATION, ru = ru)
-        else -> BoothLook(Species.DRAGON, Stage.ADULT, poster = null, cans = emptyList(), garland = true, chair = true, neon = true, popcorn = false, night = false, seance = null, ru = ru)
+        0 -> BoothLook(Species.CAT, Stage.EGG, hatch = .6f, poster = null, cans = emptyList(), things = mapOf(app.reelkin.domain.Slot.LIGHTS to app.reelkin.domain.Thing.GARLAND), night = false, seance = null, ru = ru)
+        1 -> BoothLook(Species.FOX, Stage.YOUNG, poster = null, cans = emptyList(), things = mapOf(app.reelkin.domain.Slot.LIGHTS to app.reelkin.domain.Thing.GARLAND), night = false, seance = app.reelkin.data.Genre.ANIMATION, ru = ru)
+        else -> BoothLook(Species.DRAGON, Stage.ADULT, poster = null, cans = emptyList(), things = mapOf(app.reelkin.domain.Slot.LIGHTS to app.reelkin.domain.Thing.GARLAND, app.reelkin.domain.Slot.SEAT to app.reelkin.domain.Thing.CHAIR, app.reelkin.domain.Slot.SIGN to app.reelkin.domain.Thing.NEON), night = false, seance = null, ru = ru)
     }
     Column(Modifier.fillMaxSize().background(C.bg)) {
         Text("Reelkin", style = T.Display.copy(color = C.gold), modifier = Modifier.statusBarsPadding().padding(start = 20.dp, top = 16.dp, bottom = 8.dp))

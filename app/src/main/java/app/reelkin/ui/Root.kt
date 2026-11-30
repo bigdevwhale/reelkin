@@ -79,6 +79,9 @@ val LocalRu = staticCompositionLocalOf { true }
 
 enum class Tab { BOOTH, BILL, SAGA, PETS }
 
+/** The buffet's pages. */
+enum class ShopTab { THINGS, WALLS, COPIES, TROPHIES }
+
 /** What is open over the tabs. */
 sealed class Overlay {
     data class Film(val id: Long) : Overlay()
@@ -103,7 +106,7 @@ sealed class Overlay {
     data class Can(val sp: app.reelkin.data.Species) : Overlay()
     data class SagaDetail(val key: String) : Overlay()
     data class GoalEdit(val id: Long? = null) : Overlay()
-    data object Shop : Overlay()
+    data class Shop(val tab: ShopTab = ShopTab.THINGS) : Overlay()
     data object Award : Overlay()
     data object Settings : Overlay()
     data object Stats : Overlay()
@@ -198,7 +201,7 @@ fun ReelkinRoot(s: Settings, clock: Long? = null, tab0: Tab = Tab.BOOTH, overlay
             Box(Modifier.fillMaxSize()) {
                 BackdropLayer()
                 Column(Modifier.fillMaxSize()) {
-                    Header(cin, onPop = { overlay = Overlay.Shop }, onSettings = { overlay = Overlay.Settings })
+                    Header(cin, onPop = { overlay = Overlay.Shop() }, onSettings = { overlay = Overlay.Settings })
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             Tab.BOOTH -> BoothScreen(cin, nav)
@@ -230,7 +233,7 @@ fun ReelkinRoot(s: Settings, clock: Long? = null, tab0: Tab = Tab.BOOTH, overlay
                     Overlay.Quests -> app.reelkin.ui.goals.QuestsSheet(cin, nav)
                     is Overlay.GoalEdit -> app.reelkin.ui.goals.GoalSheet(cin, o.id, nav)
                     Overlay.Cards -> app.reelkin.ui.cards.CardsPage(cin, nav)
-                    Overlay.Shop -> ShopSheet(cin, nav)
+                    is Overlay.Shop -> ShopSheet(cin, nav, o.tab)
                     Overlay.Award -> AwardSheet(cin, nav)
                     Overlay.Settings -> SettingsPage(cin, nav)
                     Overlay.Stats -> LaunchedEffect(Unit) { tab = Tab.SAGA; overlay = null }

@@ -91,6 +91,16 @@ data class Settings(
     val backdropStamp: Long = 0,
     /** How the stubs are ordered on the bill: a Browse.Sort name. */
     val stubSort: String = "",
+    /** What stands on each place of the booth: Slot name → Thing name, empty for nothing (#30). A place not here shows its 2.x thing. */
+    val placed: Map<String, String> = emptyMap(),
+    /** Where the cinema is: a Room name, empty for the booth. */
+    val room: String = "",
+    /** Weekly tasks swapped for another, as «week:TASK». */
+    val swapped: Set<String> = emptySet(),
+    /** Copies of films and seasons bought, Copies.key of each, in the order they were bought. */
+    val copies: List<String> = emptyList(),
+    /** The copy whose poster hangs in the booth's frame; empty for the favourite film. */
+    val framed: String = "",
 )
 
 class SettingsStore(context: Context) {
@@ -118,6 +128,11 @@ class SettingsStore(context: Context) {
         backdrop = this[BACKDROP] ?: "",
         backdropStamp = this[BACKDROP_STAMP] ?: 0L,
         stubSort = this[STUB_SORT] ?: "",
+        placed = this[PLACED]?.split(',')?.mapNotNull { e -> e.split('=').takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] } }?.toMap() ?: emptyMap(),
+        room = this[ROOM] ?: "",
+        swapped = this[SWAPPED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+        copies = this[COPIES]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
+        framed = this[FRAMED] ?: "",
     )
 
     suspend fun now(): Settings = settings.first()
@@ -148,6 +163,11 @@ class SettingsStore(context: Context) {
             it[BACKDROP] = s.backdrop
             it[BACKDROP_STAMP] = s.backdropStamp
             it[STUB_SORT] = s.stubSort
+            it[PLACED] = s.placed.entries.sortedBy { e -> e.key }.joinToString(",") { e -> "${e.key}=${e.value}" }
+            it[ROOM] = s.room
+            it[SWAPPED] = s.swapped.sorted().joinToString(",")
+            it[COPIES] = s.copies.joinToString("\n") { k -> k.replace('\n', ' ') }
+            it[FRAMED] = s.framed
         }
     }
 
@@ -172,5 +192,10 @@ class SettingsStore(context: Context) {
         val BACKDROP = stringPreferencesKey("backdrop")
         val BACKDROP_STAMP = androidx.datastore.preferences.core.longPreferencesKey("backdrop_stamp")
         val STUB_SORT = stringPreferencesKey("stub_sort")
+        val PLACED = stringPreferencesKey("placed")
+        val ROOM = stringPreferencesKey("room")
+        val SWAPPED = stringPreferencesKey("swapped")
+        val COPIES = stringPreferencesKey("copies")
+        val FRAMED = stringPreferencesKey("framed")
     }
 }

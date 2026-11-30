@@ -36,8 +36,21 @@ PLACES = {
     "plant": (157, 96, 17, 46),
     "clock": (125, 37, 18, 18),
     "cans": (66, 113, 30, 28),
+    # Other things for the same places (#30): a place shows one of them at a time.
+    "sofa": (88, 106, 50, 35),
+    "beanbag": (93, 112, 40, 29),
+    "soda": (131, 84, 24, 57),
+    "candy": (128, 86, 30, 55),
+    "film_rug": (84, 132, 62, 12),
+    "runner": (84, 132, 62, 12),
+    "cactus": (157, 108, 17, 34),
+    "ficus": (155, 92, 19, 50),
+    "cuckoo": (125, 35, 18, 24),
+    "sunburst": (124, 36, 20, 20),
 }
-WALLS = ["room", "room_green", "room_navy", "room_deco", "room_brick"]
+FLAT = ("rug", "film_rug", "runner")
+WALL_HUNG = ("clock", "sunburst")
+WALLS = ["room", "room_green", "room_navy", "room_deco", "room_brick", "room_roof"]
 POSTER = (92, 16, 24, 34)   # the picture inside the frame
 
 
@@ -77,7 +90,7 @@ def room(table, name="room"):
     for i, sl in enumerate(ndimage.find_objects(lab), start=1):
         h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
         fill = (lab[sl] == i).mean()
-        if not (5 * FINE <= w <= 16 * FINE and 5 * FINE <= h <= 18 * FINE) or fill < .75 or not (.6 < w / h < 1.6):
+        if not (5 * FINE <= w <= 24 * FINE and 5 * FINE <= h <= 24 * FINE) or fill < .75 or not (.6 < w / h < 1.6):
             continue
         if best is None or w * h > best[0]:
             best = (w * h, sl)
@@ -109,16 +122,23 @@ def things(table, shown, sheet="things", names=("projector", "popcorn", "chair",
             spr = fine(part, sw, sh)
             shown[name] = spr
             table.append((name, sx, sy, sw, sh))
-            # The window the poster goes in, as the frame came out: a pixel in under the rim on each side.
-            table.append(("poster", round(sx + hx0 * k), round(sy + hy0 * k), round((hx1 - hx0) * k), round((hy1 - hy0) * k)))
+            # The window the poster goes in, as the frame came out: measured on the cut sprite itself (the magenta
+            # of the sheet runs wider than the hole left after the outline), a pixel in under the rim on each side.
+            see = spr[..., 3] == 0
+            cy, cx = see.shape[0] // 2, see.shape[1] // 2
+            xs, ys = np.nonzero(see[cy])[0], np.nonzero(see[:, cx])[0]
+            xs, ys = xs[(xs > 0) & (xs < see.shape[1] - 1)], ys[(ys > 0) & (ys < see.shape[0] - 1)]
+            wx0, wx1 = xs.min() // FINE, -(-(xs.max() + 1) // FINE)
+            wy0, wy1 = ys.min() // FINE, -(-(ys.max() + 1) // FINE)
+            table.append(("poster", sx + wx0 - 1, sy + wy0 - 1, wx1 - wx0 + 2, wy1 - wy0 + 2))
             continue
-        if name == "rug":
+        if name in FLAT:
             # Flat on the floor: stretched to its place.
             x, y, w, h = PLACES[name]
             sw, sh, sx, sy = w, h, x, y
         else:
             sw, sh, sx, sy = fit(part, PLACES[name])
-            if name == "clock":
+            if name in WALL_HUNG:
                 sy = PLACES[name][1] + (PLACES[name][3] - sh) // 2
         spr = fine(part, sw, sh)
         shown[name] = spr
@@ -194,6 +214,9 @@ def main():
         room(table, w)
     things(table, shown)
     things(table, shown, "things2", ("rug", "plant", "clock"))
+    things(table, shown, "things3", ("sofa", "beanbag", "soda", "candy"))
+    things(table, shown, "things4", ("film_rug", "runner", "cactus", "ficus"))
+    things(table, shown, "things5", ("cuckoo", "sunburst"))
     things(table, shown, "cans", ("cans",))
     stage(table)
     eggs()

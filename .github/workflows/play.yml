@@ -1,7 +1,7 @@
 name: Google Play
 
 # Uploads the AAB of a GitHub release to Google Play, with "What's new" taken
-# from the release notes: en-US from the visible text, ru-RU from the hidden
+# from the release notes: en-US from a hidden <!-- play-en ... --> block or else the visible text, ru-RU from the hidden
 # <!-- play-ru ... --> block, or else the <!-- tg ... --> one. If the tag is already released on the track, only the
 # notes are updated. Runs after every successful Release workflow, or by hand.
 # Auth is keyless (Workload Identity Federation) – no service account JSON.
@@ -102,8 +102,12 @@ jobs:
               line = re.sub(r"\s*\(#\d+\)", "", line)
               line = re.sub(r"\*\*|__|`", "", line)
               lines.append(line)
+          # en-US: a <!-- play-en ... --> block if there is one (the changelog runs longer than Play takes), else the visible text
+          en = re.search(r"<!--\s*play-en\s*\n(.*?)-->", body, re.S)
           notes = []
-          if lines:
+          if en and en.group(1).strip():
+              notes.append({"language": "en-US", "text": cut(en.group(1))})
+          elif lines:
               notes.append({"language": "en-US", "text": cut("\n".join(lines))})
           if tg and tg.group(1).strip():
               notes.append({"language": "ru-RU", "text": cut(tg.group(1))})

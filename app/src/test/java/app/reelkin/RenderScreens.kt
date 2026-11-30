@@ -22,6 +22,7 @@ import app.reelkin.data.Stage
 import app.reelkin.data.Species
 import app.reelkin.ui.LocalRu
 import app.reelkin.ui.Overlay
+import app.reelkin.ui.ShopTab
 import app.reelkin.ui.ReelkinRoot
 import app.reelkin.ui.Tab
 import app.reelkin.ui.art.Art
@@ -59,7 +60,7 @@ abstract class ScreensBase {
 
     private fun seed(change: (Settings) -> Settings = { it }): Settings = runBlocking {
         DemoSeed.seedIfEmpty(app, app.container)
-        app.container.settings.update { change(it.copy(seance = null, bought = setOf("GARLAND"), onboarded = true, tips = Tip.entries.map { t -> t.name }.toSet())) }
+        app.container.settings.update { change(it.copy(seance = null, bought = setOf("GARLAND"), placed = emptyMap(), room = "", copies = emptyList(), framed = "", swapped = emptySet(), onboarded = true, tips = Tip.entries.map { t -> t.name }.toSet())) }
         app.container.settings.now()
     }
 
@@ -96,7 +97,17 @@ abstract class ScreensBase {
     @Test fun hall() = screen("4-saga", Tab.SAGA)
     @Test fun petsTab() = screen("12-pets", Tab.PETS)
     @Test fun menu() = screen("13-menu", Tab.BOOTH) { Overlay.Menu }
-    @Test fun shop() = screen("14-shop", Tab.BOOTH) { Overlay.Shop }
+    @Test fun shop() = screen("14-shop", Tab.BOOTH) { Overlay.Shop() }
+    // #30: other things on the places, the rooftop, trophies, copies.
+    private val more = setOf("SOFA", "SODA", "FILM_RUG", "FICUS", "CUCKOO", "LANTERNS", "MARQUEE", "BEANBAG", "CANDY", "RUNNER", "CACTUS", "SUNBURST", "FLAGS", "NEON_KINO", "NEON_STAR", "GOLD_PROJECTOR", "ROOM_ROOF")
+    @Test fun boothThings() = screen("14-booth-things", Tab.BOOTH, { it.copy(bought = more, placed = mapOf("SEAT" to "SOFA", "SNACK" to "SODA", "RUG" to "FILM_RUG", "PLANT" to "FICUS",
+        "CLOCK" to "CUCKOO", "LIGHTS" to "LANTERNS", "SIGN" to "MARQUEE")) })
+    @Test fun roof() = screen("14-roof", Tab.BOOTH, { it.copy(bought = more, room = "ROOF", placed = mapOf("SEAT" to "BEANBAG", "SNACK" to "CANDY", "RUG" to "RUNNER", "PLANT" to "CACTUS",
+        "CLOCK" to "SUNBURST", "LIGHTS" to "FLAGS", "SIGN" to "NEON_KINO", "PROJECTOR" to "GOLD_PROJECTOR")) })
+    @Test fun boothStar() = screen("14-booth-star", Tab.BOOTH, { it.copy(bought = more + "CHAIR", placed = mapOf("SEAT" to "CHAIR", "SIGN" to "NEON_STAR", "LIGHTS" to "GARLAND")) })
+    @Test fun shopWalls() = screen("14-shop-walls", Tab.BOOTH, scroll = 1) { Overlay.Shop(ShopTab.WALLS) }
+    @Test fun shopCopies() = screen("14-shop-copies", Tab.BOOTH, { it.copy(copies = listOf("дюна", "dune", "паразиты", "parasite"), framed = "паразиты") }, scroll = 1) { Overlay.Shop(ShopTab.COPIES) }
+    @Test fun shopTrophies() = screen("14-shop-trophies", Tab.BOOTH, scroll = 1) { Overlay.Shop(ShopTab.TROPHIES) }
     @Test fun feats() = screen("15-feats", Tab.SAGA) { Overlay.Feats }
     @Test fun reward() = screen("5-reward", Tab.BOOTH) { c ->
         val t = c.seats.last()

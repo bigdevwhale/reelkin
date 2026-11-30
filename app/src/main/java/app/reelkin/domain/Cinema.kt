@@ -14,9 +14,6 @@ import app.reelkin.data.DAY
 import app.reelkin.data.Stage
 import java.util.Calendar
 
-/** The shop: what each thing costs in popcorn. */
-enum class Decor(val price: Int) { GARLAND(40), CHAIR(60), NEON(50), POPCORN(80), RUG(70), PLANT(60), CLOCK(90) }
-
 /** The booth's wallpaper: plum from the start, the rest bought in the buffet. [file] is its picture in resources/booth. */
 enum class Wall(val price: Int, val file: String) { PLUM(0, "room"), GREEN(150, "room_green"), NAVY(150, "room_navy"), DECO(200, "room_deco"), BRICK(150, "room_brick") }
 
@@ -115,9 +112,37 @@ class Cinema(val titles: List<Title>, val tickets: List<Ticket>, val episodes: L
     }
     private val seatIndex: Map<Long, Int> by lazy { HashMap<Long, Int>(seats.size * 2).also { m -> seats.forEachIndexed { i, t -> m[t.id] = i } } }
     fun seatOf(t: Ticket) = seatIndex[t.id] ?: -1
-    fun has(d: Decor) = d.name in s.bought
+    fun has(t: Thing) = t.name in s.bought
     fun has(w: Wall) = w == Wall.PLUM || "WALL_" + w.name in s.bought
+    fun has(r: Room) = r == Room.BOOTH || r.key in s.bought
     val wall: Wall get() = Wall.entries.firstOrNull { it.name == s.wall && has(it) } ?: Wall.PLUM
+    val room: Room get() = Room.entries.firstOrNull { it.name == s.room && has(it) } ?: Room.BOOTH
+    /** The picture behind everything: the room's own, or the booth's wallpaper. */
+    val backdropFile: String get() = room.file ?: wall.file
+    /** What stands on each place. */
+    val placed: Map<Slot, Thing> by lazy { placed(s) }
+    fun on(slot: Slot): Thing? = placed[slot]
+
+    /** Copies bought, newest first, with the latest stub of each; a copy whose stubs are gone is left out. */
+    val copies: List<Ticket> by lazy {
+        val last = HashMap<String, Ticket>()
+        for (t in seats) last[Copies.key(t)] = t
+        s.copies.asReversed().mapNotNull { last[it] }
+    }
+    /** Watched and not in the collection yet, the latest first. */
+    val copiesToBuy: List<Ticket> by lazy {
+        val owned = s.copies.toHashSet()
+        seats.asReversed().distinctBy { Copies.key(it) }.filter { Copies.key(it) !in owned }
+    }
+    /** Five stars or watched again: its copy is half price. */
+    fun loved(t: Ticket): Boolean { val k = Copies.key(t); return seats.any { Copies.key(it) == k && (it.stars == 5 || it.rewatch) } }
+    fun copyPrice(t: Ticket): Int = Copies.price(s.copies.size, loved(t))
+    /** The stub whose poster hangs in the frame: the copy chosen for it, else the favourite. */
+    val framed: Ticket? by lazy { copies.firstOrNull { Copies.key(it) == s.framed } ?: favourite }
+
+    /** Tasks swapped this week, and what the next swap costs. */
+    val swappedThisWeek: Int get() = s.swapped.count { it.startsWith("$weekId:") }
+    val swapPrice: Int get() = Swaps.price(swappedThisWeek)
 
     companion object {
         const val SEATS = 100
