@@ -392,22 +392,13 @@ private fun SeanceCard(c: Cinema, nav: Nav) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(s.started, s.on) { if (!Art.still && s.on) while (true) { now = System.currentTimeMillis(); delay(1_000) } }
     val min = (s.played(now) / 60_000).toInt()
-    var asked by remember(s.started) { mutableStateOf(false) }
     // An episode on the projector: the series as it stands, to count the episode on.
     val series = if (s.episode) c.title(s.titleId) else null
     val ctx = LocalContext.current
     fun credits(next: Boolean = false) {
         if (!s.episode) nav.go(Overlay.Log(s))
-        else if (series != null) episode(series, nav, ctx, ru, projected = true, next = next)
+        else if (series != null) episode(series, nav, ctx, ru, projected = true, next = next, show = s.started)
         else co.write { office.stopSeance() }
-    }
-    LaunchedEffect(min >= s.minutes) {
-        if (s.minutes > 0 && min >= s.minutes && !asked) {
-            asked = true
-            // A film asks for its stub; an episode waits for a tap, since the next one may be on its way.
-            if (s.episode) nav.say(if (ru) "Титры! Засчитаем серию или сразу следующую?" else "Credits! Count it, or straight on to the next?")
-            else { nav.say(if (ru) "Титры! Сидим до конца — вдруг там что-то есть." else "Credits! Stay to the end, there might be something."); delay(1_200); nav.go(Overlay.Log(s)) }
-        }
     }
     Column(Modifier.fillMaxWidth().clip(R8.Lg).background(C.surface).border(1.dp, C.gold.copy(alpha = .5f), R8.Lg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text((if (s.on) t("Идёт сеанс · телефон можно положить экраном вниз", "Now showing · you can put the phone face down")
@@ -425,6 +416,37 @@ private fun SeanceCard(c: Cinema, nav: Nav) {
             Btn(t("Титры", "Credits"), { credits() }, kind = Kind.GOLD, small = true)
             // the next one only when it's out (#28)
             if (series != null && !Seasons.notOut(series.copy(episode = series.episode + 1))) Btn(t("Следующая", "Next"), { credits(next = true) }, kind = Kind.SOFT, small = true)
+        }
+    }
+}
+
+/**
+ * The show [s] has run its time (#31): was it watched? «Yes» goes on as the credits do – a film's stub, an episode
+ * counted; «still watching» lets it run on, to be ended from the booth.
+ */
+@Composable
+fun DoneSheet(c: Cinema, s: app.reelkin.data.Seance, nav: Nav) {
+    val ru = LocalRu.current
+    val ctx = LocalContext.current
+    val co = ctx.container
+    val series = if (s.episode) c.title(s.titleId) else null
+    app.reelkin.ui.components.Sheet(nav::close) {
+        Text(t("Время вышло", "Time's up").uppercase(), style = T.Eyebrow)
+        Text(when {
+            series != null -> if (ru) "Досмотрели «${s.title}», серию ${series.episode + 1}?" else "Finished ${s.title}, episode ${series.episode + 1}?"
+            else -> if (ru) "Досмотрели «${s.title}»?" else "Finished ${s.title}?"
+        }, style = T.Title)
+        Text(if (ru) "Прошло ${app.reelkin.ui.bill.dur(s.minutes.toLong(), true)} – столько ${if (s.episode) "идёт серия" else "идёт фильм"}." else "${app.reelkin.ui.bill.dur(s.minutes.toLong(), false)} have gone by: the ${if (s.episode) "episode" else "film"}'s length.", style = T.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(t("Ещё смотрю", "Still watching"), nav::close, Modifier.weight(1f), kind = Kind.GHOST)
+            Btn(t("Да", "Yes"), {
+                val end = minOf(System.currentTimeMillis(), s.started + s.minutes * 60_000L)
+                when {
+                    !s.episode -> { nav.say(if (ru) "Титры! Сидим до конца — вдруг там что-то есть." else "Credits! Stay to the end, there might be something."); nav.go(Overlay.Log(s)) }
+                    series != null -> { nav.close(); episode(series, nav, ctx, ru, at = end, projected = true, show = s.started) }
+                    else -> { co.write { office.stopSeance() }; nav.close() }
+                }
+            }, Modifier.weight(1f))
         }
     }
 }
@@ -449,12 +471,14 @@ fun SeriesRow(s: Title, nav: Nav) {
 /**
  * One more episode, watched at [at], with the pet's joy and, at a season's end, a stub. [projected]: it was on the
  * projector, and the show ends; [next]: the episode after it goes straight on, if the series is still running.
+ * [show]: the projected show's start, so that show counts its episode once, by the credits or by its time running out (#31).
  */
-fun episode(s: Title, nav: Nav, ctx: android.content.Context, ru: Boolean, at: Long = System.currentTimeMillis(), projected: Boolean = false, next: Boolean = false) {
+fun episode(s: Title, nav: Nav, ctx: android.content.Context, ru: Boolean, at: Long = System.currentTimeMillis(), projected: Boolean = false, next: Boolean = false, show: Long = 0) {
     val co = ctx.container
     // an episode that isn't out yet can't have been watched (#28)
     if (!projected && notYet(s, nav, ru)) return
     co.write {
+        if (projected && show > 0 && settings.now().seance?.started != show) return@write
         val before = cinema()
         val stub = office.episode(s, ru, at)
         var rolling = false

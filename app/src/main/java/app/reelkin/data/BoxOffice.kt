@@ -278,5 +278,7 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
 
     /** An interval (#21): the film stops where it is, and goes on from there. */
     suspend fun pauseSeance() = settings.update { it.copy(seance = it.seance?.pause(System.currentTimeMillis())) }
+    /** The show has been asked whether it was watched (#31). */
+    suspend fun seanceAsked() = settings.update { it.copy(seance = it.seance?.copy(asked = true)) }
     suspend fun resumeSeance() = settings.update { it.copy(seance = it.seance?.resume(System.currentTimeMillis())) }
 }

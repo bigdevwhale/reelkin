@@ -7,6 +7,23 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.13.1] - 2026-12-02
+
+### Changed
+- **The projector asks when the time is up (#31):** when a film or an episode on the projector has run its length, the app asks «Finished it?», wherever it is open, or as soon as it's opened again. «Yes» goes on as the credits do: a film's stub to tear, an episode counted (and a season's stub after its last one); «Still watching» lets the show run on. Before, an episode just kept running, and stopping it left it unwatched. The next episode doesn't start on its own.
+
+### Fixed
+- **Search shows what's already here (#32):** a film you've watched says so in the results, with the day («✓ watched April 20, 2026»), and its card offers «Watched again», logged as a rewatch. A film or series already on the bill says «on the bill», «watching it» or «in the cupboard» and opens its own card instead of adding a second copy.
+
+<!-- tg
+Серия на проекторе больше не идёт бесконечно: когда время вышло, приложение спросит «Досмотрели?» – «Да» засчитает серию, следующая сама не включится. Так же и с фильмом
+В поиске видно, что фильм уже просмотрен (с датой), а если он в афише – откроется его карточка, а не второй экземпляр
+-->
+
+<!-- play-en
+The projector asks when the time is up: «Finished it?» – yes counts the episode or tears the film's stub, and the next episode doesn't start on its own. Search shows the films you've already watched, with the day, and opens what's already on the bill instead of adding it twice.
+-->
+
 ## [2.13.0] - 2026-11-30
 
 ### Added

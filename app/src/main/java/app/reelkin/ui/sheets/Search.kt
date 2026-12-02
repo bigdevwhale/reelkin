@@ -70,7 +70,7 @@ private suspend fun fetch(url: String): ByteArray? = fetched[url] ?: Catalog.dow
     ?.takeIf { !(it.size > 3 && it[0] == 'G'.code.toByte() && it[1] == 'I'.code.toByte() && it[2] == 'F'.code.toByte()) }?.also { fetched[url] = it }
 
 @Composable
-fun AddSheet(q0: String, nav: Nav) {
+fun AddSheet(c: Cinema, q0: String, nav: Nav) {
     val ctx = LocalContext.current
     val ru = LocalRu.current
     val scope = rememberCoroutineScope()
@@ -104,12 +104,26 @@ fun AddSheet(q0: String, nav: Nav) {
             results!!.isEmpty() && q.isNotBlank() && !busy -> t("Ищет по Википедии. Можно добавить и вручную.", "Searches Wikipedia. You can also add it by hand.")
             else -> t("Выбери", "Pick one")
         }, style = T.Muted)
-        for (d in results.orEmpty()) Row(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface2).clickable { nav.go(Overlay.NewTitle(d)) }.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PosterBuf(d.title, d.genre, d.coverUrl?.let { arts[it] }, 24, 34, Modifier.clip(R8.Sm), scale = 1.4.dp)
-            Column(Modifier.weight(1f)) {
-                Text(d.title.ifBlank { t("без названия", "untitled") }, style = T.Name)
-                Text(listOfNotNull(if (d.kind == TKind.SERIES) t("сериал", "series") else t("фильм", "film"), d.year?.toString(), d.country.ifBlank { null }, d.about.ifBlank { null }).joinToString(" · "), style = T.Muted)
+        for (d in results.orEmpty()) {
+            // What's already here (#32): a film watched says when; one on the bill opens its card instead of a second copy.
+            val seen = if (d.kind == TKind.FILM) c.seen(d.title, d.year) else null
+            val there = c.onBill(d.title, d.year)?.takeIf { it.kind == d.kind }
+            Row(Modifier.fillMaxWidth().clip(R8.Md).background(C.surface2).clickable {
+                nav.go(when { there == null -> Overlay.NewTitle(d); there.kind == TKind.SERIES -> Overlay.Series(there.id); else -> Overlay.Film(there.id) })
+            }.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PosterBuf(d.title, d.genre, d.coverUrl?.let { arts[it] }, 24, 34, Modifier.clip(R8.Sm), scale = 1.4.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(d.title.ifBlank { t("без названия", "untitled") }, style = T.Name)
+                    Text(listOfNotNull(if (d.kind == TKind.SERIES) t("сериал", "series") else t("фильм", "film"), d.year?.toString(), d.country.ifBlank { null }, d.about.ifBlank { null }).joinToString(" · "), style = T.Muted)
+                    when {
+                        seen != null -> Text("✓ " + (if (ru) "просмотрен " else "watched ") + Words.day(seen.at, ru), style = T.Small.copy(color = C.gold))
+                        there != null -> Text(when (there.status) {
+                            Status.RUNNING -> t("уже смотришь", "watching it")
+                            Status.SHELVED -> t("уже в шкафу", "in the cupboard")
+                            else -> t("уже в афише", "on the bill already")
+                        }, style = T.Small.copy(color = C.gold))
+                    }
+                }
             }
         }
         Btn(t("Добавить вручную", "Add by hand"), {
@@ -300,15 +314,20 @@ fun DraftSheet(c: Cinema, d: Draft, edit: Long?, nav: Nav) {
                 }
             }, Modifier.fillMaxWidth(), kind = Kind.GOLD)
         }
-        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(t("В афишу", "To the bill"), {
-                remindable()
-                co.write { val cv = saveCover(); office.add(build(Status.WATCH).copy(cover = cv)) }; nav.close()
-                nav.toast(if (ru) "«${title.trim()}» в афише." else "${title.trim()} is on the bill.")
-            }, Modifier.weight(1f), kind = Kind.GHOST)
-            Btn(t("Уже посмотрел", "Watched it"), {
-                co.write { val cv = saveCover(); val tt = build(Status.WATCH); nav.go(Overlay.Log(Seance(tt.title, tt.minutes, tt.genre, tt.year, tt.country, cv, -1, false, System.currentTimeMillis(), tt.sub, tt.also))) }
-            }, Modifier.weight(1f))
+        else {
+            // Watched already (#32): said plainly, and logging it again is a rewatch.
+            val seen = if (kind == TKind.FILM) c.seen(title, year.toIntOrNull()) else null
+            if (seen != null) Text(if (ru) "Ты уже смотрел его ${Words.day(seen.at, true)}." else "You watched it on ${Words.day(seen.at, false)}.", style = T.Small.copy(color = C.gold))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn(t("В афишу", "To the bill"), {
+                    remindable()
+                    co.write { val cv = saveCover(); office.add(build(Status.WATCH).copy(cover = cv)) }; nav.close()
+                    nav.toast(if (ru) "«${title.trim()}» в афише." else "${title.trim()} is on the bill.")
+                }, Modifier.weight(1f), kind = Kind.GHOST)
+                Btn(if (seen != null) t("Посмотрел снова", "Watched again") else t("Уже посмотрел", "Watched it"), {
+                    co.write { val cv = saveCover(); val tt = build(Status.WATCH); nav.go(Overlay.Log(Seance(tt.title, tt.minutes, tt.genre, tt.year, tt.country, cv, -1, seen != null, System.currentTimeMillis(), tt.sub, tt.also))) }
+                }, Modifier.weight(1f))
+            }
         }
         Box(Modifier.size(1.dp))
     }

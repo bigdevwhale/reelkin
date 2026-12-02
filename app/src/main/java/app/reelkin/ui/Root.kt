@@ -91,6 +91,8 @@ sealed class Overlay {
     /** [earlier]: the season the stub is for, when the seasons before it without a stub are torn too. */
     data class Log(val s: Seance, val series: Title? = null, val earlier: Int = 0) : Overlay()
     data class Reward(val ticket: Ticket, val g: Gains) : Overlay()
+    /** The show that began at [started] has run its time (#31): watched it? */
+    data class Done(val started: Long) : Overlay()
     data class Choose(val log: Boolean) : Overlay()
     data object Pick : Overlay()
     data class Add(val q: String = "") : Overlay()
@@ -185,6 +187,16 @@ fun ReelkinRoot(s: Settings, clock: Long? = null, tab0: Tab = Tab.BOOTH, overlay
         var tab by rememberSaveable { mutableStateOf(tab0) }
         var overlay by remember { mutableStateOf(overlay0) }
         val nav = remember { Nav({ overlay = it }, { tab = it; overlay = null }) }
+        // When the show on the projector has run its time it asks whether it was watched (#31), wherever the app is open,
+        // once no other sheet is: «yes» goes on as the credits do, «still watching» lets it run. Once a show: the show
+        // keeps that it was asked.
+        val se = cin.s.seance
+        LaunchedEffect(se?.started, se?.on, se?.asked, overlay == null) {
+            if (clock != null || se == null || !se.on || se.asked || se.minutes <= 0 || overlay != null) return@LaunchedEffect
+            delay((se.started + se.minutes * 60_000L - System.currentTimeMillis()).coerceAtLeast(0))
+            overlay = Overlay.Done(se.started)
+            c.write { office.seanceAsked() }
+        }
         // A link shared to the app opens the search on it.
         val shared by app.reelkin.Shared.text.collectAsStateWithLifecycle()
         LaunchedEffect(shared) { shared?.let { overlay = Overlay.Add(it); app.reelkin.Shared.text.value = null } }
@@ -218,9 +230,10 @@ fun ReelkinRoot(s: Settings, clock: Long? = null, tab0: Tab = Tab.BOOTH, overlay
                     is Overlay.Stub -> cin.diary.firstOrNull { it.id == o.id }?.let { StubSheet(cin, it, nav) }
                     is Overlay.Log -> LogSheet(cin, o.s, nav, o.series, o.earlier)
                     is Overlay.Reward -> RewardSheet(cin, o.ticket, o.g, nav)
+                    is Overlay.Done -> cin.s.seance?.takeIf { it.started == o.started }.let { sh -> if (sh != null) app.reelkin.ui.booth.DoneSheet(cin, sh, nav) else LaunchedEffect(Unit) { overlay = null } }
                     is Overlay.Choose -> ChooseSheet(cin, o.log, nav)
                     Overlay.Pick -> PickSheet(cin, nav)
-                    is Overlay.Add -> androidx.compose.runtime.key(o.q) { AddSheet(o.q, nav) }
+                    is Overlay.Add -> androidx.compose.runtime.key(o.q) { AddSheet(cin, o.q, nav) }
                     is Overlay.NewTitle -> DraftSheet(cin, o.d, o.edit, nav)
                     Overlay.Pet -> PetSheet(cin, nav)
                     Overlay.Pets -> LaunchedEffect(Unit) { tab = Tab.PETS; overlay = null }

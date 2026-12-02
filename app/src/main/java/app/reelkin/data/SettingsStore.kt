@@ -33,6 +33,8 @@ data class Seance(
     val paused: Long = 0,
     /** An episode of the series [titleId], not a film: the credits count the episode instead of tearing a stub. */
     val episode: Boolean = false,
+    /** Asked already whether it was watched, its time being up (#31): asked once a show, pauses or not. */
+    val asked: Boolean = false,
 ) {
     val on: Boolean get() = paused == 0L
 
@@ -44,13 +46,13 @@ data class Seance(
     fun resume(now: Long) = if (on) this else copy(started = started + (now - paused).coerceAtLeast(0), paused = 0)
 
     fun json(): String = JSONObject().put("t", title).put("m", minutes).put("g", genre.name).put("y", year ?: 0).put("c", country)
-        .put("cv", cover ?: "").put("id", titleId).put("re", rewatch).put("s", started).put("sub", sub).put("also", also).put("p", paused).put("ep", episode).toString()
+        .put("cv", cover ?: "").put("id", titleId).put("re", rewatch).put("s", started).put("sub", sub).put("also", also).put("p", paused).put("ep", episode).put("ask", asked).toString()
 
     companion object {
         fun of(s: String?): Seance? = runCatching {
             val o = JSONObject(s ?: return null)
             Seance(o.getString("t"), o.getInt("m"), Genre.valueOf(o.getString("g")), o.optInt("y").takeIf { it > 0 }, o.optString("c"),
-                o.optString("cv").ifBlank { null }, o.optLong("id", -1), o.optBoolean("re"), o.getLong("s"), o.optString("sub"), o.optString("also"), o.optLong("p"), o.optBoolean("ep"))
+                o.optString("cv").ifBlank { null }, o.optLong("id", -1), o.optBoolean("re"), o.getLong("s"), o.optString("sub"), o.optString("also"), o.optLong("p"), o.optBoolean("ep"), o.optBoolean("ask"))
         }.getOrNull()
     }
 }

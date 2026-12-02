@@ -101,6 +101,23 @@ class Cinema(val titles: List<Title>, val tickets: List<Ticket>, val episodes: L
     fun title(id: Long) = titles.firstOrNull { it.id == id }
 
     /**
+     * The last stub of the film [title] (#32): the name in any case and punctuation, the year within one when both
+     * have one. Null when it wasn't watched.
+     */
+    fun seen(title: String, year: Int?): Ticket? {
+        val k = nameKey(title).ifEmpty { return null }
+        return diary.lastOrNull { !it.season && nameKey(it.title) == k && (year == null || it.year == null || kotlin.math.abs(it.year - year) <= 1) }
+    }
+
+    /** The film or series [title] already on the bill (#32), the same way as [seen]. */
+    fun onBill(title: String, year: Int?): Title? {
+        val k = nameKey(title).ifEmpty { return null }
+        return titles.firstOrNull { nameKey(it.title) == k && (year == null || it.year == null || kotlin.math.abs(it.year - year) <= 1) }
+    }
+
+    private fun nameKey(s: String) = s.lowercase().replace('ё', 'е').filter { it.isLetterOrDigit() }
+
+    /**
      * Subgenres put under [g] beyond the ones offered for it: typed by hand, or one of another genre's (#25). They're
      * offered again next time, the most used first.
      */
