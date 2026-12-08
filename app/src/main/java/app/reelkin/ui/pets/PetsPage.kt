@@ -187,8 +187,8 @@ fun CanSheet(c: Cinema, sp: Species, nav: Nav) {
         }
         PetBlock(app.reelkin.R.drawable.sec_medal, t("Характер", "Nature")) {
             Text(t("Выпадает при открытии", "Set when the can opens"), style = T.Name)
-            Text(t("Спокойный, соня, пугливый, любопытный (+5 🍿 за новую страну и десятилетие), застенчивый, болтун или обжора (растёт на десятую часть быстрее). Иногда — в техниколоре, один на шестнадцать.",
-                "Calm, sleepy, jumpy, curious (+5 🍿 for each new country and decade), shy, chatty or greedy (grows a tenth faster). Now and then in technicolor, one in sixteen."), style = T.Body)
+            Text(t("Спокойный, соня, пугливый, любопытный (+5 🍿 за новую страну и десятилетие), застенчивый, болтун или обжора (растёт на десятую часть быстрее). Иногда – сияющий, в искрах: один на шестнадцать.",
+                "Calm, sleepy, jumpy, curious (+5 🍿 for each new country and decade), shy, chatty or greedy (grows a tenth faster). Now and then a shining one, in sparkles: one in sixteen."), style = T.Body)
         }
         PetBlock(app.reelkin.R.drawable.sec_palette, t("Форма", "Form")) {
             Text(t("Выберется, когда вырастет", "Set when it grows up"), style = T.Name)

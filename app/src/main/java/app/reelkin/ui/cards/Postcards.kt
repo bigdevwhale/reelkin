@@ -242,7 +242,7 @@ object Postcards {
         val buf = PetArt.still(pt.species, pt.stage, pt.pet.shiny, pt.form)
         val k = 10
         p.pixels(buf.toBitmap(), 540 - PetArt.W * k / 2, 720 - PetArt.H * k / 2, PetArt.W * k, PetArt.H * k)
-        val chips = listOfNotNull(Words.species(pt.species, ru), Words.stage(pt.stage, ru), if (pt.pet.shiny) (if (ru) "техниколор" else "technicolor") else null)
+        val chips = listOfNotNull(Words.species(pt.species, ru), Words.stage(pt.stage, ru), if (pt.pet.shiny) (if (ru) "сияющий" else "shining") else null)
         p.chips(chips, 1150f)
         p.text(if (ru) "Съел ${Words.minutes(pt.fed.toLong(), true)} кино · любит ${Words.loves(pt.species, true)}" else "Ate ${Words.minutes(pt.fed.toLong(), false)} of film · loves ${Words.loves(pt.species, false)}",
             540f, 1250f, 32f, p.soft, p.semi, Paint.Align.CENTER, 960f)

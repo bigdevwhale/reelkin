@@ -206,6 +206,25 @@ object Catalog {
     }
 
     /** Null when the network failed; an empty list when nothing matched. A link in [q] finds what it points at. */
+    /** Wikidata items of the Wikipedia articles a full-text search finds for [w], trying its «did you mean» if nothing. */
+    private fun byArticles(w: String, lang: String): List<String> {
+        val api = "https://$lang.wikipedia.org/w/api.php?format=json&"
+        fun find(q: String): Pair<List<String>, String?> {
+            val s = get(api + "action=query&list=search&srsearch=${enc(q)}&srlimit=8&srinfo=suggestion&srprop=") ?: return emptyList<String>() to null
+            val qo = JSONObject(s).optJSONObject("query") ?: return emptyList<String>() to null
+            val titles = qo.optJSONArray("search")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("title") } }.orEmpty()
+            return titles to qo.optJSONObject("searchinfo")?.optString("suggestion")?.ifBlank { null }
+        }
+        var (titles, hint) = find(w)
+        if (titles.isEmpty() && hint != null) titles = find(hint).first
+        if (titles.isEmpty()) return emptyList()
+        val s = get(api + "action=query&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=${enc(titles.joinToString("|"))}") ?: return emptyList()
+        val pages = JSONObject(s).optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+        val byTitle = HashMap<String, String>()
+        for (k in pages.keys()) pages.optJSONObject(k)?.let { p -> p.optJSONObject("pageprops")?.optString("wikibase_item")?.ifBlank { null }?.let { byTitle[p.optString("title")] = it } }
+        return titles.mapNotNull { byTitle[it] }.ifEmpty { byTitle.values.toList() }
+    }
+
     suspend fun search(q: String, ru: Boolean): List<Draft>? = withContext(Dispatchers.IO) {
         val link = link(q)
         // A shared text with a link nobody knows is searched by its words.
@@ -214,7 +233,10 @@ object Catalog {
         val lang = if (Regex("[а-яё]", RegexOption.IGNORE_CASE).containsMatchIn(query) || ru) "ru" else "en"
         fun byWords(w: String): List<String>? {
             val s = get(WD + "action=wbsearchentities&search=${enc(w)}&language=$lang&uselang=$lang&type=item&limit=20") ?: return null
-            return JSONObject(s).optJSONArray("search")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }.orEmpty()
+            val prefix = JSONObject(s).optJSONArray("search")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }.orEmpty()
+            // Wikidata only matches the start of a name, letter for letter: Wikipedia's own search forgives a full
+            // stop for a colon, a slip of a letter, and knows titles Wikidata has no label for (#34)
+            return (prefix + byArticles(w, lang)).distinct().take(24)
         }
         val linked = if (link != null) items(link) ?: return@withContext null else emptyList()
         // A Kinopoisk link Wikidata doesn't know (#22): MyShows knows a series by its Kinopoisk id; anything else is

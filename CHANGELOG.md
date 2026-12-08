@@ -7,6 +7,26 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.14.0] - 2026-12-08
+
+### Changed
+- **Rare pets keep their colours (#38):** the one pet in sixteen (and the buffet's «Shine») no longer has its colours turned: it stays in its own and is told apart by the sparkles ✦ around it. «Technicolor» is now «shining» everywhere.
+
+### Fixed
+- **Search forgives (#34):** besides Wikidata's match on the start of a name, the search now asks Wikipedia's full-text search in the same language, and its «did you mean» when nothing turns up – a full stop for a colon or a slip of a letter no longer hides a film («Люди Икс. Начало. Росомаха» finds «Люди Икс: Начало. Росомаха»).
+- **Season stubs get covers (#37):** a season with no poster takes its series' poster or another season's; with none anywhere, the series is looked up by name (a spin-off also by the show before the colon). A few titles at each launch.
+- **The series lover's line (#35):** «Он любит сериалы: фильмы ест как обычно, а такие серии идут в зачёт в полтора раза» instead of the awkward «со сериальной полки».
+
+<!-- tg
+Редкие питомцы больше не перекрашиваются: остаются в своих цветах, а отличаются искрами ✦
+Поиск прощает опечатки и точки вместо двоеточий – «Люди Икс. Начало. Росомаха» теперь находится
+У сезонов без обложки появляется обложка сериала
+-->
+
+<!-- play-en
+Rare pets keep their own colours and shine with sparkles instead. Search forgives typos and punctuation. Season stubs get their series' cover.
+-->
+
 ## [2.13.1] - 2026-12-02
 
 ### Changed

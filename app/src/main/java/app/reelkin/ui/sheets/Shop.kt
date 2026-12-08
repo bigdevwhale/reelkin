@@ -291,7 +291,7 @@ private fun ShineCard(c: Cinema, nav: Nav) {
             }
             Column(Modifier.weight(.6f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(t("Блеск", "Shine"), style = T.Strong)
-                Text(t("Редкий окрас — как у одного питомца из шестнадцати. Для того, кто сейчас в будке.", "The rare colours, like one pet in sixteen. For whoever's in the booth."), style = T.Small)
+                Text(t("Искры вокруг питомца – как у одного из шестнадцати. Для того, кто сейчас в будке.", "Sparkles around the pet, like one in sixteen. For whoever's in the booth."), style = T.Small)
             }
         }
         when {

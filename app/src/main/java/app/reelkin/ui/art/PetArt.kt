@@ -29,7 +29,7 @@ data class Pose(
 /**
  * The pets, drawn ahead of time (one [SIZE]-pixel picture per species and stage, [FINE] times finer: tools/cut.py
  * cuts them from the sheets Codex drew, with the eyes marked) and brought to life here: blinking, sleeping,
- * hopping, shaking at horror, a technicolor colouring and the colours of a grown form.
+ * hopping, shaking at horror, the sparkles of a rare one and the colours of a grown form.
  */
 object PetArt {
     const val SIZE = 64
@@ -118,21 +118,6 @@ object PetArt {
 
     // ---------------------------------------------------------------- colour
 
-    private fun hsv(c: Int): FloatArray { val f = FloatArray(3); android.graphics.Color.colorToHSV(c, f); return f }
-    private fun fromHsv(a: Int, f: FloatArray): Int = (android.graphics.Color.HSVToColor(f) and 0xFFFFFF) or (a shl 24)
-
-    /** Technicolor: every hue turned, the same way for each species. */
-    private fun shine(b: Buf, sp: Species) {
-        val turn = 120f + sp.ordinal * 37f % 160f
-        for (i in b.d.indices) {
-            val c = b.d[i]; val a = c ushr 24
-            if (a == 0) continue
-            val f = hsv(c)
-            if (f[1] < 0.12f) continue
-            f[0] = (f[0] + turn) % 360f
-            b.d[i] = fromHsv(a, f)
-        }
-    }
 
     /** A grown form: the body leans to its colour. */
     private fun tint(b: Buf, form: Form) {
@@ -169,7 +154,6 @@ object PetArt {
         val sp = sprite(o.sp, o.stage) ?: run { egg(into, o.copy(stage = Stage.EGG)); return }
         val b = Buf(SIZE, SIZE, FINE).also { it.copyFrom(sp.buf) }
         if (o.form != null && o.stage >= Stage.ADULT) tint(b, o.form)
-        if (o.shiny) shine(b, o.sp)
         val shut = o.mood == Mood.SLEEP || o.blink || o.mood == Mood.HAPPY
         if (shut) { val lid = lidColour(b, sp.eyes); for (e in sp.eyes) closeEye(b, e, o.mood == Mood.HAPPY, lid) }
         if (o.windup > 0f) drain(b, o.windup)

@@ -375,7 +375,7 @@ object Pets {
         }
     }
 
-    /** A new pet out of its can: one in sixteen in technicolor, its nature by chance. */
+    /** A new pet out of its can: one in sixteen shining, its nature by chance. */
     fun hatch(sp: Species, now: Long): Pet = Pet(species = sp, laid = now, shiny = hash(sp.name + now) % 16 == 0L,
         nature = Nature.entries[Random(now).nextInt(Nature.entries.size)])
 

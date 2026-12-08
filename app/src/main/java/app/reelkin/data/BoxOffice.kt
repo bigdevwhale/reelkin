@@ -2,6 +2,7 @@ package app.reelkin.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -163,6 +164,30 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
         val jobs = bare.mapNotNull { t -> t.ref!!.removePrefix("kinopoisk:").toIntOrNull()?.let { Triple(CoverHint(url = Kinopoisk.poster(it)), emptyList<Long>(), listOf(t.id)) } }
         // Nothing found at all most likely means no connection: try again next launch.
         if (jobs.isEmpty() || fillCovers(jobs) > 0) settings.markDone("kp_covers")
+    }
+
+    /**
+     * Season stubs and series with no poster (#37): a season takes its series' poster, or another season's; with none
+     * anywhere, the series is looked up by name, and a spin-off («Fear the Walking Dead: Flight 462») by the show it
+     * comes from. Runs at each launch, a few titles at a time.
+     */
+    suspend fun mendSeasonCovers() {
+        val titles = dao.titleList(); val tickets = dao.ticketList()
+        fun base(s: String) = s.substringBefore(" · ").trim()
+        val known = HashMap<String, String>()
+        for (t in titles) t.cover?.let { known.putIfAbsent(base(t.title), it) }
+        for (t in tickets) if (t.season) t.cover?.let { known.putIfAbsent(base(t.title), it) }
+        for (t in tickets.filter { it.season && it.cover == null }) known[base(t.title)]?.let { dao.update(t.copy(cover = it)) }
+        for (t in titles.filter { it.cover == null && it.kind == Kind.SERIES }) known[base(t.title)]?.let { dao.update(t.copy(cover = it)) }
+        val bare = (tickets.filter { it.season && it.cover == null && base(it.title) !in known }.map { base(it.title) to it.year } +
+            titles.filter { it.cover == null && it.kind == Kind.SERIES && base(it.title) !in known }.map { base(it.title) to it.year })
+            .distinctBy { it.first }.take(6)
+        for ((name, year) in bare) {
+            val url = withContext(Dispatchers.IO) { Catalog.posterFor(name, year, true) ?: name.substringBefore(':').trim().takeIf { it != name && it.length > 2 }?.let { Catalog.posterFor(it, null, true) } } ?: continue
+            val file = Catalog.picture(url)?.let { Covers.save(ctx, it) } ?: continue
+            for (t in dao.ticketList().filter { it.season && it.cover == null && base(it.title) == name }) dao.update(t.copy(cover = file))
+            for (t in dao.titleList().filter { it.cover == null && base(it.title) == name }) dao.update(t.copy(cover = file))
+        }
     }
 
     /** How many stubs came from [source] ("myshows", "kinopoisk"). */

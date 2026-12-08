@@ -587,7 +587,7 @@ fun PetCard(c: Cinema, p: app.reelkin.domain.PetState, nav: Nav, onClose: () -> 
             }
             if (inBooth) Text(t("в будке", "in the booth"), style = T.Small.copy(color = C.gold), modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape).background(C.goldSoft).padding(horizontal = 10.dp, vertical = 3.dp))
-            if (p.pet.shiny) Text(t("✦ техниколор", "✦ technicolor"), style = T.Small.copy(color = C.gold), modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+            if (p.pet.shiny) Text(t("✦ сияющий", "✦ shining"), style = T.Small.copy(color = C.gold), modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
         }
         Text(if (hatched) c.name(p, ru) else t("Коробка с плёнкой", "A film can"), style = T.Display, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Text(Words.species(p.species, ru), style = T.Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -698,9 +698,9 @@ private fun genres(sp: app.reelkin.data.Species) = app.reelkin.domain.Pets.genre
 internal fun lovesWhy(sp: app.reelkin.data.Species, ru: Boolean): String {
     val g = genres(sp)
     return if (g.isNotEmpty()) (if (ru) "Каждый такой фильм или серия идёт в зачёт в полтора раза." else "Every such film or episode counts one and a half times.")
-    else if (sp.anime) (if (ru) "Аниме — это мультфильм из Японии; остальное он ест как обычно, а такое аниме идёт в зачёт в полтора раза."
+    else if (sp.anime) (if (ru) "Аниме – это мультфильм из Японии; остальное он ест как обычно, а такое аниме идёт в зачёт в полтора раза."
         else "Anime is animation from Japan; it eats anything else as usual, and such anime counts one and a half times.")
-    else if (sp.series) (if (ru) "Он со сериальной полки: фильмы ест как обычно, а такие серии идут в зачёт в полтора раза."
+    else if (sp.series) (if (ru) "Он любит сериалы: фильмы ест как обычно, а такие серии идут в зачёт в полтора раза."
         else "It's from the series shelf: it eats films as usual, and such episodes count one and a half times.")
     else if (ru) "Тут дело не в жанре, а в том, как ты смотришь: это засчитывается любому фильму." else "It's not about the genre but the way you watch: any film can count."
 }
