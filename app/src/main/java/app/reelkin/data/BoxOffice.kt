@@ -60,8 +60,11 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
         dao.insert(Episode(series = s.id, season = s.season, number = s.episode + 1, minutes = s.minutes, at = at))
         val n = s.episode + 1
         if (n < s.perSeason) { dao.update(s.copy(episode = n, cliff = false, status = Status.RUNNING)); return null }
-        val stub = Ticket(title = s.title + if (ru) " · сезон ${s.season}" else " · season ${s.season}", season = true, year = s.year, country = s.country,
-            genre = s.genre, sub = s.sub, also = s.also, minutes = s.minutes * s.perSeason, stars = 0, cover = s.cover, at = at)
+        val name = s.title + if (ru) " · сезон ${s.season}" else " · season ${s.season}"
+        // a season torn before is being watched again (#41): its stub is a rewatch, as a film's would be
+        val again = dao.ticketList().any { it.season && (it.title == "${s.title} · сезон ${s.season}" || it.title == "${s.title} · season ${s.season}") }
+        val stub = Ticket(title = name, season = true, year = s.year, country = s.country,
+            genre = s.genre, sub = s.sub, also = s.also, minutes = s.minutes * s.perSeason, stars = 0, cover = s.cover, at = at, rewatch = again)
         val id = dao.insert(stub)
         // The next season takes its length from the catalogue, and waits in the cupboard if it isn't out yet.
         val next = s.season + 1
@@ -205,6 +208,10 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
      * Takes back the last episode of this season. One only marked as seen before (#24) has nothing torn to take back:
      * just the count goes down, and an episode of another season stays.
      */
+    /** Starts a series over from its first episode (#41): what was watched stays in the diary, the new round adds to it. */
+    suspend fun rewatch(s: Title) =
+        dao.update(s.copy(season = 1, episode = 0, cliff = false, status = Status.RUNNING, perSeason = Seasons.episodes(s, 1) ?: s.perSeason))
+
     suspend fun undoEpisode(s: Title) {
         if (s.episode <= 0) return
         // found by its number, not by the latest date: an episode can be dated earlier than the one before it

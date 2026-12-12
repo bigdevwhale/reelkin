@@ -371,12 +371,12 @@ class BoothScene {
     private fun lightMap(mode: String, neon: Boolean, outdoor: Boolean): FloatArray = lights.getOrPut("$mode$neon$outdoor${port.joinToString()}") {
         val fw = W * F; val fh = H * F
         val L = FloatArray(fw * fh)
-        val amb = when (mode) { "eve" -> if (outdoor) .66 else .42; "seance" -> .24; else -> .19 }
+        val amb = when (mode) { "eve" -> if (outdoor) .78 else .74; "seance" -> .24; else -> .19 }   // the evening room is lit well enough to see (#43)
         val (lx, ly) = LENS; val (px, py) = portC
         for (fy in 0 until fh) for (fx in 0 until fw) {
             val x = (fx + .5) / F; val y = (fy + .5) / F
             var l = amb
-            if (mode == "eve") l += if (outdoor) .3 * (1 - y / 150.0) else 1.0 * max(0.0, 1 - hypot(x - 76.0, (y - 16) * 1.1) / 115).pow(1.25)
+            if (mode == "eve") l += if (outdoor) .3 * (1 - y / 150.0) else .8 * max(0.0, 1 - hypot(x - 76.0, (y - 16) * 1.1) / 150).pow(1.1)
             if (mode == "seance") {
                 l += .55 * max(0.0, 1 - hypot(x - 22.0, y - 70.0) / 38).pow(1.5)
                 if (x > lx) { val tt = (x - lx) / (px - lx); val yc = ly + (py - ly) * tt; l += .4 * max(0.0, 1 - abs(y - yc) / (9 + 16 * tt)) }

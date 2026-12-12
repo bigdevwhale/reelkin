@@ -1,5 +1,7 @@
 package app.reelkin
 
+import app.reelkin.data.Kind
+import app.reelkin.widget.BoothWidget
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,6 +133,20 @@ abstract class ScreensBase {
         Postcards.review(app, c, tk, Postcards.Opts(), Shape.POST, ru).let { b -> File(out, "card-review.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
         Postcards.feat(app, c, c.feats.maxBy { it.level }, Postcards.Opts(), Shape.POST, ru).let { b -> File(out, "card-feat.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
+    /** The home-screen widget (#36): the last film, one for tonight, and a year ago / five stars, at 4×2 and 2×2. */
+    @Test fun widget() {
+        seed()
+        val c = runBlocking { app.container.cinema() }
+        fun at(now: Long) = Cinema(c.titles, c.tickets, c.episodes, c.s, now, c.petList, c.goals)
+        val last = c.seats.last().at
+        val cases = listOf("widget-watched" to at(last + 3_600_000L), "widget-tonight" to at(last + 6 * 86_400_000L),
+            "widget-later" to Cinema(c.titles.filter { it.kind == Kind.SERIES }, c.tickets, c.episodes, c.s, last + 6 * 86_400_000L, c.petList, c.goals))
+        for ((name, cc) in cases) for ((tag, w, h) in listOf(Triple("", 1000, 500), Triple("-sq", 520, 500))) {
+            val b = BoothWidget.draw(app, cc, ru, w, h)
+            File(out, "$name$tag.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     /** The cat at every stage, eyes open, blinking, asleep and happy, side by side. */
     @Test fun eyesAll() {
         val f = Buf.FINE

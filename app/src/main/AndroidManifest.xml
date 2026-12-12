@@ -61,6 +61,18 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- The booth on the home screen (#36). -->
+        <receiver
+            android:name=".widget.BoothWidget"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_booth" />
+        </receiver>
         <!-- Lingvale, the village of all the -ling pets, reads the pets and the days from here and can save or load a backup when the player asks it to; it checks who asks. -->
         <provider
             android:name=".bridge.VillageProvider"

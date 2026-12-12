@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Reelkin</string>
+    <string name="widget_name">Reelkin: last film</string>
+    <string name="widget_desc">The film you watched last, or one for tonight</string>
 </resources>

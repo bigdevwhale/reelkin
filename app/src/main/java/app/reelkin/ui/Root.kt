@@ -125,7 +125,12 @@ class Nav(val go: (Overlay?) -> Unit, val tab: (Tab) -> Unit) {
         private set
     /** The booth stays alive across tabs, so the pet keeps its place and the sheets can make it hop. */
     val scene = BoothScene()
-    fun say(t: String) { said = t to System.nanoTime() }
+    /** The pet in the booth now; what was said is said by it, and another pet doesn't repeat it (#42). */
+    var pet: Long? = null
+    private var saidBy: Long? = null
+    fun say(t: String) { said = t to System.nanoTime(); saidBy = pet }
+    /** What [pet] said last, or "" when the words were another pet's. */
+    fun saidBy(pet: Long?) = if (saidBy == pet) said.first else ""
     /** The page the saga opens on: 0 stats, 1 calendar, 2 the hall, 3 awards. */
     var sagaPage by mutableStateOf(0)
     /** A director or an actor the bill should show the films of, set from a film's card. */
@@ -200,6 +205,9 @@ fun ReelkinRoot(s: Settings, clock: Long? = null, tab0: Tab = Tab.BOOTH, overlay
         // A link shared to the app opens the search on it.
         val shared by app.reelkin.Shared.text.collectAsStateWithLifecycle()
         LaunchedEffect(shared) { shared?.let { overlay = Overlay.Add(it); app.reelkin.Shared.text.value = null } }
+        nav.pet = cin.pet?.pet?.id
+        // the home-screen booth follows the cinema (#36), a moment after the last change
+        LaunchedEffect(cin) { kotlinx.coroutines.delay(1500); app.reelkin.widget.BoothWidget.update(ctx) }
         LaunchedEffect(Unit) {
             if (nav.said.first.isEmpty()) nav.say(when {
                 cin.pet == null -> if (ru) "В будке пусто. Выбери коробку — в каждой кто-то спит." else "The booth is empty. Pick a can: someone sleeps in each."

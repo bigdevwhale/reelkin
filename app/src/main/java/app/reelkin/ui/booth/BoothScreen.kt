@@ -143,7 +143,7 @@ fun BoothScreen(c: Cinema, nav: Nav) {
             Text(t("Выбери одну из трёх коробок с плёнкой. В ней кто-то спит: покажи ему кино, и коробка откроется.",
                 "Pick one of three film cans. Someone sleeps inside: show it a film and the can opens."), style = T.Muted)
             Btn(t("Выбрать коробку", "Pick a can"), { nav.go(Overlay.Pets) }, Modifier.fillMaxWidth().padding(top = 8.dp), kind = Kind.GOLD)
-        } else PetCard(c, p, nav.said.first.ifEmpty { Words.poke(c, ru, Random(c.now / 600_000)) }) { nav.go(Overlay.Pet) }
+        } else PetCard(c, p, nav.saidBy(p.pet.id).ifEmpty { Words.poke(c, ru, Random(c.now / 600_000)) }) { nav.go(Overlay.Pet) }
         if (seance != null) SeanceCard(c, nav) else Tonight(c, nav)
         QuestLine(c) { nav.go(Overlay.Quests) }
         if (c.running.isNotEmpty()) {

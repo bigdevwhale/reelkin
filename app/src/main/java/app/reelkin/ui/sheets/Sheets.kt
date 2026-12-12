@@ -286,6 +286,15 @@ fun SeriesSheet(c: Cinema, s: Title, nav: Nav) {
             nav.toast(if (ru) "${Words.seasons(missing, true).replaceFirstChar { it.uppercase() }} в дневнике. Питомцев не кормят — это было раньше."
                 else "${Words.seasons(missing, false).replaceFirstChar { it.uppercase() }} in the diary. They don't feed the pets: that was before.")
         }, Modifier.fillMaxWidth(), kind = Kind.SOFT, small = true)
+        // a series watched (or begun) can be started over (#41); the seasons torn before stay, the new ones are rewatches
+        if (s.season > 1 || s.episode > 0) {
+            var again by remember(s.id) { mutableStateOf(false) }
+            Btn(if (again) t("Начать с 1-й серии 1-го сезона?", "Start from season 1, episode 1?") else t("Пересмотреть с начала", "Watch it again from the start"), {
+                if (!again) again = true
+                else { co.write { office.rewatch(s) }; nav.close(); nav.tab(Tab.BILL)
+                    nav.toast(if (ru) "«${s.title}» снова с первой серии. Просмотренное остаётся в дневнике." else "${s.title} starts over from episode one. What you watched stays in the diary.") }
+            }, Modifier.fillMaxWidth(), kind = Kind.SOFT, small = true)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(t("Изменить", "Edit"), { nav.go(Overlay.NewTitle(s.draft(), s.id)) }, Modifier.weight(1f), kind = Kind.GHOST, small = true)
             Btn(if (sure) t("Точно удалить?", "Sure?") else t("Удалить", "Delete"), {

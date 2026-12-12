@@ -1,1 +1,4 @@
-The projector asks when the time is up: «Finished it?» – yes counts the episode or tears the film's stub, and the next episode doesn't start on its own. Search shows the films you've already watched, with the day, and opens what's already on the bill instead of adding it twice.
+• A home-screen widget: the film you watched last, with its poster, your stars and your words. After a few days without a film, one for tonight from the bill.
+• Watch a series again from episode one; what you watched stays in the diary.
+• The booth is lighter.
+• A new pet no longer repeats the old one's words.

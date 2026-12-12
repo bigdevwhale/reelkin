@@ -7,6 +7,22 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.15.0] - 2026-12-12
+
+### Added
+- **A home-screen widget (#36):** the film you watched last, big, with its poster, your stars and your words; after a few days without a film, one for tonight from the bill and why, a film from a year ago, or a five-star one to watch again. Wide, it sets the poster beside the words; square, the poster fills it.
+- **Watch a series again (#41):** «Watch it again from the start» on a series takes it back to season 1, episode 1. What you watched stays in the diary; seasons watched a second time are rewatches.
+
+### Fixed
+- **A new pet said the old one's words (#42):** the line under the booth belonged to whoever said it, so a pet that came after it repeated a stranger's greeting. Now each pet speaks for itself.
+- **The booth is lighter (#43):** the evening room was too dark at the edges and on the floor.
+
+<!-- tg
+Reelkin 2.15.0: виджет на рабочий стол – последний фильм с постером и вашими словами, а если кино давно не было, совет на вечер.
+Сериал теперь можно пересмотреть с первой серии, просмотренное останется в дневнике.
+В будке стало светлее, а новый питомец больше не повторяет слова прежнего.
+-->
+
 ## [2.14.0] - 2026-12-08
 
 ### Changed
