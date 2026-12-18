@@ -7,6 +7,17 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.16.0] - 2026-12-18
+
+### Added
+- **The pet on the widget (#46, #36):** the pet from the booth now sits in the widget's corner whatever it shows – bottom right on the wide one, the quote making room for it; top right over the poster on the square one.
+- **Series in goals (#44):** goals about a stub – a genre, five popcorn, before 1980, with someone, rewatches, post-credits scenes, words, rating – can count films, seasons of series or both. Tap a goal and pick «What counts»; its name follows: «10 seasons at five popcorn a year». Goals set before keep counting films; the choice goes into the backup.
+
+<!-- tg
+Питомец из будки теперь сидит в уголке виджета.
+Цели можно считать не только по фильмам, но и по сериалам – или по всему вместе: нажмите на цель и выберите «Что считать».
+-->
+
 ## [2.15.0] - 2026-12-12
 
 ### Added

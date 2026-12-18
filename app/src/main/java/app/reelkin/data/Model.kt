@@ -212,7 +212,12 @@ data class Goal(
     /** For ONCE: the last day it counts, 0 for no end. */
     val until: Long = 0,
     @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
+    /** What it counts (#44): films ([Counts.FILMS], as it always was), seasons of series, or both. */
+    @ColumnInfo(defaultValue = "FILMS") val counts: Counts = Counts.FILMS,
 )
+
+/** What a goal counts: films, seasons of series, or both (#44). */
+enum class Counts { FILMS, SERIES, ALL }
 
 /** The people of a film or a series: its director(s) and its leading actors, as names. */
 object People {

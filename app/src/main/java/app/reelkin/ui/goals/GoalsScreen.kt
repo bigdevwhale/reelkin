@@ -123,7 +123,8 @@ fun GoalCatalogue(c: Cinema, nav: Nav) {
     Sheet(nav::close) {
         Text(t("Каталог целей", "Goals to pick"), style = T.Title)
         app.reelkin.ui.components.FirstVisit(app.reelkin.ui.components.Tip.GOALS, c.s)
-        Text(t("Отметь сколько угодно. Цифру и срок потом можно поменять, нажав на цель.", "Tick as many as you like. Tap a goal later to change its number and span."), style = T.Muted)
+        Text(t("Отметь сколько угодно. Цифру, срок, а для многих целей и что считать – фильмы, сериалы или всё вместе – потом можно поменять, нажав на цель.",
+            "Tick as many as you like. Tap a goal later to change its number, its span and, for many, what counts – films, series or both."), style = T.Muted)
         var group = -1
         all.forEachIndexed { i, (n, g) ->
             if (n != group) { group = n; Section(Goals.group(n, ru)) }
@@ -216,8 +217,9 @@ fun GoalSheet(c: Cinema, id: Long?, nav: Nav) {
     var period by remember { mutableStateOf(old.period) }
     var target by remember { mutableIntStateOf(old.target) }
     var genre by remember { mutableStateOf(Genre.entries.firstOrNull { it.name == old.ref } ?: Genre.HORROR) }
+    var counts by remember { mutableStateOf(old.counts) }
     Sheet(nav::close) {
-        val draft = old.copy(target = target, period = period, ref = if (old.kind == GoalKind.GENRE) genre.name else old.ref)
+        val draft = old.copy(target = target, period = period, ref = if (old.kind == GoalKind.GENRE) genre.name else old.ref, counts = counts)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Glyph(goalIcon(old.kind), C.gold, 24, box = 44)
             Text(Goals.title(draft, ru).replaceFirstChar { it.uppercase() }, style = T.Name, modifier = Modifier.weight(1f))
@@ -230,6 +232,11 @@ fun GoalSheet(c: Cinema, id: Long?, nav: Nav) {
         if (old.kind != GoalKind.STREAK) {
             Section(t("За какой срок", "Over what span"))
             Flow { for (pp in Period.entries) Chip(Goals.period(pp, ru), pp == period, { period = pp }) }
+        }
+        // films, series or both (#44)
+        if (Goals.countable(old.kind)) {
+            Section(t("Что считать", "What counts"))
+            Flow { for (k in app.reelkin.data.Counts.entries) Chip(Goals.counts(k, ru), k == counts, { counts = k }) }
         }
         if (old.kind == GoalKind.GENRE) {
             Section(t("Жанр", "Genre"))

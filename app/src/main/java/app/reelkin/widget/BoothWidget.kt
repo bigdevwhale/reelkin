@@ -47,6 +47,7 @@ import kotlin.math.roundToInt
 /**
  * Reelkin on the home screen (#36): the film watched last, big, with its poster – or, when there's been no film
  * for a while, one for tonight from the bill, a film from a year ago, or the cinema in numbers. A tap opens the app.
+ * The pet from the booth sits in its corner (#46).
  */
 class BoothWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -164,7 +165,7 @@ class BoothWidget : AppWidgetProvider() {
             val f = face(ctx, c, ru)
             val font = { id: Int -> ResourcesCompat.getFont(ctx, id) ?: Typeface.DEFAULT }
             if (f == null) { empty(ctx, cv, c, ru, w, h, u, font); return out }
-            if (w < h * 1.5f) { tall(cv, f, w, h, u, font); return out }
+            if (w < h * 1.5f) { tall(cv, f, w, h, u, font); pet(cv, c, w, h, minOf(u, w / 160f), top = true); return out }
 
             // the poster, blurred and dimmed, fills the back; its colours tint the whole card
             f.poster?.let { p ->
@@ -216,13 +217,15 @@ class BoothWidget : AppWidgetProvider() {
                 if (line.isNotEmpty()) cv.drawText(TextUtils.ellipsize(line, metaP, tw - (sx - x), TextUtils.TruncateAt.END).toString(), sx, y + 11 * u, metaP)
             } else if (line.isNotEmpty()) cv.drawText(TextUtils.ellipsize(line, metaP, tw.toFloat(), TextUtils.TruncateAt.END).toString(), x, y + 11 * u, metaP)
             y += 20 * u
-            // the quote or the reason, as many lines as there's room for
+            // the quote or the reason, as many lines as there's room for; the pet keeps its corner
             val room = ((h - pad - y) / (15 * u)).toInt()
+            val petW = if (c.pet != null) (PET * u + 6 * u).toInt() else 0
             if (f.note.isNotEmpty() && room > 0) {
                 val noteP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(font(R.font.manrope_regular), Typeface.ITALIC); textSize = 12 * u; color = CREAM; alpha = 215 }
-                val nl = layout(f.note, noteP, tw, room)
+                val nl = layout(f.note, noteP, (tw - petW).coerceAtLeast(10), room)
                 cv.save(); cv.translate(x, y); nl.draw(cv); cv.restore()
             }
+            pet(cv, c, w, h, u, top = false)
             return out
         }
 
@@ -251,6 +254,20 @@ class BoothWidget : AppWidgetProvider() {
             val ty = bottom - 16 * u2 - tl.height
             cv.save(); cv.translate(x, ty); tl.draw(cv); cv.restore()
             cv.drawText(TextUtils.ellipsize(f.eyebrow.uppercase(), eye, tw.toFloat(), TextUtils.TruncateAt.END).toString(), x, ty - 6 * u2, eye)
+        }
+
+        /** The pet's size in a 160-high widget's «dp». */
+        private const val PET = 46f
+
+        /** The pet from the booth in the bottom right corner – or the top right one over a tall poster (#46). */
+        private fun pet(cv: Canvas, c: Cinema, w: Int, h: Int, u: Float, top: Boolean) {
+            val p = c.pet ?: return
+            val b = runCatching { PetArt.portrait(p.species, p.stage, p.pet.shiny, p.form).toBitmap() }.getOrNull() ?: return
+            val s = PET * u
+            val x = w - s - 8 * u; val y = if (top) 8 * u else h - s - 6 * u
+            // a soft shadow under it, so it stands on the card rather than floats
+            if (!top) cv.drawOval(RectF(x + s * .18f, y + s * .9f, x + s * .82f, y + s * 1.02f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 })
+            cv.drawBitmap(b, null, RectF(x, y, x + s, y + s), Paint().apply { isFilterBitmap = false })
         }
 
         /** Nothing to show yet: the pet and an invitation. */

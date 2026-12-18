@@ -1,4 +1,2 @@
-• A home-screen widget: the film you watched last, with its poster, your stars and your words. After a few days without a film, one for tonight from the bill.
-• Watch a series again from episode one; what you watched stays in the diary.
-• The booth is lighter.
-• A new pet no longer repeats the old one's words.
+• The pet from the booth now sits in the widget's corner.
+• Goals can count series too: pick films, series or both in a goal's settings.

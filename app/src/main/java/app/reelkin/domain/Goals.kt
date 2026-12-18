@@ -1,6 +1,7 @@
 package app.reelkin.domain
 
 import app.reelkin.data.Company
+import app.reelkin.data.Counts
 import app.reelkin.data.DAY
 import app.reelkin.data.Genre
 import app.reelkin.data.Goal
@@ -58,19 +59,25 @@ object Goals {
         return Window(c, from, if (g.period == Period.ONCE && g.until > 0) g.until else Long.MAX_VALUE)
     }
 
+    /** The goals that can count series too (#44): those about a stub – its genre, popcorn, words, company… */
+    fun countable(k: GoalKind) = k in setOf(GoalKind.GENRE, GoalKind.FIVE_STARS, GoalKind.OLD, GoalKind.WORDS, GoalKind.COMPANY, GoalKind.REWATCHES, GoalKind.SCENES, GoalKind.RATED)
+
     fun progress(c: Cinema, g: Goal): Progress {
-        val w = window(c, g)
+        val w0 = window(c, g)
+        // the stubs it counts: films, seasons or both (#44); `films` below means just that
+        val stubs = when (if (countable(g.kind)) g.counts else Counts.FILMS) { Counts.FILMS -> w0.films; Counts.SERIES -> w0.seasons; Counts.ALL -> w0.films + w0.seasons }
+        val w = object { val films = stubs }
         val have = when (g.kind) {
-            GoalKind.FILMS -> w.films.size
-            GoalKind.HOURS -> w.minutes / 60
-            GoalKind.EPISODES -> w.episodes.size
-            GoalKind.SEASONS -> w.seasons.size
+            GoalKind.FILMS -> w0.films.size
+            GoalKind.HOURS -> w0.minutes / 60
+            GoalKind.EPISODES -> w0.episodes.size
+            GoalKind.SEASONS -> w0.seasons.size
             GoalKind.GENRE -> w.films.count { it.genre.name == g.ref }
-            GoalKind.NEW_COUNTRIES -> w.newCountries
-            GoalKind.NEW_DECADES -> w.newDecades
-            GoalKind.DAYS -> w.days
+            GoalKind.NEW_COUNTRIES -> w0.newCountries
+            GoalKind.NEW_DECADES -> w0.newDecades
+            GoalKind.DAYS -> w0.days
             GoalKind.FIVE_STARS -> w.films.count { it.stars == 5 }
-            GoalKind.STREAK -> w.streak
+            GoalKind.STREAK -> w0.streak
             GoalKind.OLD -> w.films.count { (it.year ?: 9999) < 1980 }
             GoalKind.WORDS -> w.films.count { it.words.isNotBlank() }
             GoalKind.COMPANY -> w.films.count { it.company != Company.ALONE }
@@ -117,28 +124,43 @@ object Goals {
     }
 
     /** The same goal, as far as the catalogue is concerned. */
-    fun same(a: Goal, b: Goal) = a.kind == b.kind && a.period == b.period && a.ref == b.ref
+    fun same(a: Goal, b: Goal) = a.kind == b.kind && a.period == b.period && a.ref == b.ref && a.counts == b.counts
+
+    /** «фильмов», «сезонов» or «фильмов или сезонов» for [n], as the goal counts (#44). */
+    private fun what(n: Int, k: Counts, ru: Boolean) = when (k) {
+        Counts.FILMS -> if (ru) Words.plural(n, "фильм", "фильма", "фильмов") else if (n == 1) "film" else "films"
+        Counts.SERIES -> if (ru) Words.plural(n, "сезон", "сезона", "сезонов") else if (n == 1) "season" else "seasons"
+        Counts.ALL -> if (ru) Words.plural(n, "фильм", "фильма", "фильмов") + " или " + Words.plural(n, "сезон", "сезона", "сезонов") else if (n == 1) "film or season" else "films or seasons"
+    }
+
+    fun counts(k: Counts, ru: Boolean) = when (k) {
+        Counts.FILMS -> if (ru) "Фильмы" else "Films"
+        Counts.SERIES -> if (ru) "Сериалы" else "Series"
+        Counts.ALL -> if (ru) "Всё вместе" else "Both"
+    }
 
     fun title(g: Goal, ru: Boolean): String {
         val n = g.target
+        val k = if (countable(g.kind)) g.counts else Counts.FILMS
+        val nw = "$n " + what(n, k, ru)
         val what = when (g.kind) {
             GoalKind.FILMS -> Words.films(n, ru)
             GoalKind.HOURS -> if (ru) "$n " + Words.plural(n, "час", "часа", "часов") + " кино" else "$n hours of film"
             GoalKind.EPISODES -> if (ru) "$n " + Words.plural(n, "серия", "серии", "серий") else "$n episodes"
             GoalKind.SEASONS -> Words.seasons(n, ru) + if (ru) " досмотреть" else " finished"
-            GoalKind.GENRE -> (Genre.entries.firstOrNull { it.name == g.ref }?.let { Words.genre(it, ru) } ?: "?") + ": " + Words.films(n, ru)
+            GoalKind.GENRE -> (Genre.entries.firstOrNull { it.name == g.ref }?.let { Words.genre(it, ru) } ?: "?") + ": " + nw
             GoalKind.NEW_COUNTRIES -> if (ru) "$n " + Words.plural(n, "новая страна", "новые страны", "новых стран") else "$n new countries"
             GoalKind.NEW_DECADES -> if (ru) "$n " + Words.plural(n, "новое десятилетие", "новых десятилетия", "новых десятилетий") else "$n new decades"
             GoalKind.DAYS -> if (ru) "кино $n " + Words.plural(n, "день", "дня", "дней") else "films on $n days"
-            GoalKind.FIVE_STARS -> if (ru) "$n " + Words.plural(n, "фильм", "фильма", "фильмов") + " на пять попкорнов" else "$n five-popcorn films"
+            GoalKind.FIVE_STARS -> if (ru) "$nw на пять попкорнов" else "$nw at five popcorn"
             GoalKind.STREAK -> if (ru) "кино $n " + Words.plural(n, "день", "дня", "дней") + " подряд" else "films $n days in a row"
-            GoalKind.OLD -> if (ru) "$n " + Words.plural(n, "фильм", "фильма", "фильмов") + " старше 1980 года" else "$n films from before 1980"
-            GoalKind.WORDS -> if (ru) "$n " + Words.plural(n, "корешок", "корешка", "корешков") + " со словами" else "$n stubs with words"
-            GoalKind.COMPANY -> if (ru) "$n " + Words.plural(n, "фильм", "фильма", "фильмов") + " не в одиночку" else "$n films with someone"
-            GoalKind.REWATCHES -> if (ru) "$n " + Words.plural(n, "пересмотр", "пересмотра", "пересмотров") else "$n rewatches"
-            GoalKind.SCENES -> if (ru) "$n " + Words.plural(n, "сцена", "сцены", "сцен") + " после титров" else "$n post-credits scenes"
+            GoalKind.OLD -> if (ru) "$nw старше 1980 года" else "$nw from before 1980"
+            GoalKind.WORDS -> (if (ru) "$n " + Words.plural(n, "корешок", "корешка", "корешков") + " со словами" else "$n stubs with words") + when (k) { Counts.SERIES -> if (ru) " о сериалах" else " on series"; else -> "" }
+            GoalKind.COMPANY -> if (ru) "$nw не в одиночку" else "$nw with someone"
+            GoalKind.REWATCHES -> (if (ru) "$n " + Words.plural(n, "пересмотр", "пересмотра", "пересмотров") else "$n rewatches") + when (k) { Counts.SERIES -> if (ru) " сериалов" else " of series"; else -> "" }
+            GoalKind.SCENES -> (if (ru) "$n " + Words.plural(n, "сцена", "сцены", "сцен") + " после титров" else "$n post-credits scenes") + when (k) { Counts.SERIES -> if (ru) " в сериалах" else " in series"; else -> "" }
             GoalKind.LONG -> if (ru) "$n " + Words.plural(n, "фильм", "фильма", "фильмов") + " от 2,5 часа" else "$n films of 2.5 hours and more"
-            GoalKind.RATED -> if (ru) "оценить $n " + Words.plural(n, "фильм", "фильма", "фильмов") else "rate $n films"
+            GoalKind.RATED -> if (ru) "оценить $nw" else "rate $nw"
         }
         return what + if (g.kind == GoalKind.STREAK) "" else " " + period(g.period, ru)
     }

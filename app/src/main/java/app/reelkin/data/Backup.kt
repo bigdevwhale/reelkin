@@ -64,7 +64,7 @@ object Backup {
         } })
         .put("goals", JSONArray().apply { e.goals.forEach { g ->
             put(JSONObject().put("id", g.id).put("kind", g.kind.name).put("target", g.target).put("period", g.period.name).put("ref", g.ref).put("created", g.created)
-                .put("until", g.until).put("archived", g.archived))
+                .put("until", g.until).put("archived", g.archived).put("counts", g.counts.name))
         } })
         .toString()
 
@@ -106,7 +106,7 @@ object Backup {
             }
             val goals = objs("goals").map { g ->
                 Goal(g.getLong("id"), GoalKind.valueOf(g.getString("kind")), g.getInt("target"), Period.valueOf(g.getString("period")), g.optString("ref"), g.getLong("created"),
-                    g.optLong("until"), g.optBoolean("archived"))
+                    g.optLong("until"), g.optBoolean("archived"), runCatching { app.reelkin.data.Counts.valueOf(g.optString("counts", "FILMS")) }.getOrDefault(app.reelkin.data.Counts.FILMS))
             }
             val s = o.getJSONObject("settings").let { s ->
                 Settings(
