@@ -85,6 +85,7 @@ import app.reelkin.ui.theme.C
 import app.reelkin.ui.theme.R8
 import app.reelkin.ui.theme.T
 import kotlinx.coroutines.delay
+import app.reelkin.data.Covers
 import app.reelkin.data.DAY
 import androidx.compose.runtime.mutableLongStateOf
 import java.util.Calendar
@@ -176,6 +177,51 @@ fun WatchedOn(at: Long, label: String = t("Когда смотрел", "Watched 
     }
 }
 
+/** «Start now and it ends at 23:40» (#48), kept true while it's on the screen. */
+@Composable
+fun EndsAt(minutes: Int, modifier: Modifier = Modifier) {
+    if (minutes <= 0) return
+    val ctx = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); now = System.currentTimeMillis() } }
+    val at = Words.ends(ctx, minutes, now)
+    Text(t("Если начать сейчас, закончится в $at", "Start now and it ends at $at"), style = T.Small.copy(color = C.gold), modifier = modifier)
+}
+
+/** Another poster for a torn stub from the phone's pictures (#45, #49); a season asks whether the others take it too. */
+@Composable
+private fun NewPoster(c: Cinema, tk: Ticket) {
+    val ctx = LocalContext.current
+    val co = ctx.container
+    val ru = LocalRu.current
+    var picked by remember(tk.id) { mutableStateOf<String?>(null) }
+    val series = tk.title.substringBeforeLast(" · ")
+    val others = tk.season && (c.diary.any { it.id != tk.id && it.season && app.reelkin.data.Seasons.stubOf(it.title, series) } || c.titles.any { it.kind == TKind.SERIES && it.title == series })
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) co.write {
+            val name = Covers.saveUri(ctx, uri)
+            if (name == null) return@write
+            if (others) { picked?.let { Covers.delete(ctx, it) }; picked = name } else office.setCover(tk, name)
+        }
+    }
+    val p = picked
+    if (p == null) Flow {
+        Chip(if (tk.cover == null) t("добавить постер…", "add a poster…") else t("сменить постер…", "change the poster…"), false, {
+            pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        })
+    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PosterImage(tk.title, tk.genre, p, 24, 34, Modifier.clip(R8.Sm), scale = 2.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t("Куда повесить постер?", "Where does the poster go?"), style = T.Strong)
+            Flow {
+                Chip(if (ru) "только этот сезон" else "this season only", false, { picked = null; co.write { office.setCover(tk, p) } })
+                Chip(if (ru) "весь сериал" else "the whole series", false, { picked = null; co.write { office.setCover(tk, p, all = true) } })
+                Chip(if (ru) "отмена" else "cancel", false, { picked = null; Covers.delete(ctx, p) })
+            }
+        }
+    }
+}
+
 /* ---------------- a film on the bill ---------------- */
 
 @Composable
@@ -204,6 +250,7 @@ fun FilmSheet(c: Cinema, f: Title, nav: Nav) {
             }, Modifier.weight(1f))
             Btn(t("Уже посмотрел", "Watched it"), { nav.go(Overlay.Log(f.seance())) }, Modifier.weight(1f), kind = Kind.GOLD)
         }
+        if (!on && c.s.seance == null && f.premiere <= c.now) EndsAt(f.minutes - f.frame)
         // watched a part elsewhere (#29): note the minute, to go on from it another day
         if (!on) {
             var part by remember(f.id) { mutableStateOf(false) }
@@ -270,6 +317,7 @@ fun SeriesSheet(c: Cinema, s: Title, nav: Nav) {
             Btn(t("+1 серия", "+1 episode"), { episode(s, nav, ctx, ru, at ?: System.currentTimeMillis()); nav.close() }, Modifier.weight(1f), kind = Kind.GOLD)
             Btn(t("−1", "−1"), { co.write { office.undoEpisode(s) } }, kind = Kind.GHOST, enabled = s.episode > 0)
         }
+        if (c.s.seance == null && !app.reelkin.data.Seasons.notOut(s, c.now)) EndsAt(s.minutes)
         val shown = at
         if (shown == null) Flow { Chip(t("смотрел раньше…", "watched earlier…"), false, { at = System.currentTimeMillis() - 3_600_000L }) }
         else WatchedOn(shown, t("Когда смотрел серию ${s.episode + 1}", "When you watched episode ${s.episode + 1}")) { at = it }
@@ -317,6 +365,7 @@ fun StubSheet(c: Cinema, tk: Ticket, nav: Nav) {
     val seat = c.seatOf(tk)
     Sheet({ if (words != tk.words) co.write { office.update(tk.copy(words = words.trim())) }; nav.close() }) {
         Hero(tk.title, tk.genre, tk.cover, tk.year, tk.country, tk.minutes, eyebrow = Words.seat(seat, ru) + " · " + app.reelkin.ui.bill.date(tk.at, ru), sub = tk.sub, also = tk.also)
+        NewPoster(c, tk)
         ShareLine(t("Поделиться отзывом", "Share a review"), t("открытка с постером, попкорном и словами", "a card with the poster, popcorn and words")) { nav.go(Overlay.ShareIt(app.reelkin.ui.cards.Share.Review(tk.id))) }
         Column(Modifier.fillMaxWidth().clip(R8.Lg).background(C.surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(t("Твой попкорн", "Your popcorn").uppercase(), style = T.Eyebrow)
@@ -545,11 +594,13 @@ fun PickSheet(c: Cinema, nav: Nav) {
                 p.episode != null -> {
                     Text(if (ru) "«${p.episode.title}», серия ${p.episode.episode + 1}" else "${p.episode.title}, episode ${p.episode.episode + 1}", style = T.Name)
                     Text(p.why, style = T.Body)
+                    if (c.s.seance == null) EndsAt(p.episode.minutes)
                 }
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (f in p.films) PosterImage(f.title, f.genre, f.cover, 30, 44, Modifier.clip(R8.Sm), scale = 2.dp) }
                     Text(p.films.joinToString(" + ") { if (ru) "«${it.title}»" else it.title }, style = T.Name)
                     Text(p.why, style = T.Body)
+                    if (c.s.seance == null) EndsAt(p.films.sumOf { it.minutes })
                 }
             }
         }

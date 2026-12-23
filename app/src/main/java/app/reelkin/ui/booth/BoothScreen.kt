@@ -231,15 +231,20 @@ private fun Tonight(c: Cinema, nav: Nav) {
     var mood by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(app.reelkin.domain.Mood.COSY) }
     // The pick and the next few after it, each as if the ones before were skipped.
     val picks = remember(c, skip, mood, ru) {
-        val out = ArrayList<app.reelkin.domain.Pick>(); var s = skip
-        while (out.size < 4) {
-            val p = app.reelkin.domain.Picker.pick(c, 125, mood, s, ru)?.takeIf { it.films.isNotEmpty() } ?: break
-            out += p; s = s + p.films.first().id
+        // a series keeps a place of its own among the four (#47), more when there are few films
+        val series = app.reelkin.domain.Picker.series(c, mood, skip)
+        val out = ArrayList<Title>(); var s = skip
+        while (out.size < if (series.isEmpty()) 4 else 3) {
+            val f = app.reelkin.domain.Picker.pick(c, 125, mood, s, ru)?.films?.firstOrNull() ?: break
+            out += f; s = s + f.id
         }
-        out
+        out + series.take(4 - out.size)
     }
     var chosen by remember(picks) { mutableStateOf(0) }
-    val film = picks.getOrNull(chosen)?.films?.firstOrNull()
+    val film = picks.getOrNull(chosen)
+    val series = film?.kind == app.reelkin.data.Kind.SERIES
+    val ctx = LocalContext.current
+    fun open(f: Title) = nav.go(if (f.kind == app.reelkin.data.Kind.SERIES) Overlay.Series(f.id) else Overlay.Film(f.id))
     val tint = film?.let { C.genre(it.genre) } ?: C.gold
     Column(Modifier.fillMaxWidth().clip(R8.Lg)
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = .22f), C.surface, C.surface)))
@@ -259,10 +264,12 @@ private fun Tonight(c: Cinema, nav: Nav) {
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            PosterImage(film.title, film.genre, film.cover, 34, 50, Modifier.clip(R8.Md).clickable { nav.go(Overlay.Film(film.id)) }, scale = 2.4.dp)
+            PosterImage(film.title, film.genre, film.cover, 34, 50, Modifier.clip(R8.Md).clickable { open(film) }, scale = 2.4.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(film.title, style = T.Name, maxLines = 3, modifier = Modifier.clickable { nav.go(Overlay.Film(film.id)) })
+                Text(film.title, style = T.Name, maxLines = 3, modifier = Modifier.clickable { open(film) })
+                if (series) Text(t("сезон ${film.season} · серия ${film.episode + 1}", "season ${film.season} · episode ${film.episode + 1}"), style = T.Small.copy(color = C.ink))
                 Text(listOfNotNull(film.year?.toString(), film.minutes.takeIf { it > 0 }?.let { app.reelkin.ui.bill.dur(it.toLong(), ru) }, film.country.ifBlank { null }).joinToString(" · "), style = T.Small)
+                app.reelkin.ui.sheets.EndsAt(film.minutes)
                 // Why this one, as tags: its genre, what's new in it for you, and whether the pet loves it.
                 val loves = c.pet?.let { film.genre in app.reelkin.domain.Pets.genres(it.species) } == true
                 app.reelkin.ui.components.Flow(gap = 5.dp) {
@@ -276,6 +283,8 @@ private fun Tonight(c: Cinema, nav: Nav) {
         // The pet's word on it.
         c.pet?.takeIf { it.pet.hatched }?.let { p ->
             val line = when {
+                series && film.cliff -> if (ru) "Там же остановились на самом интересном! Давай серию." else "It stopped at the worst moment! One episode, please."
+                series && film.genre !in mood.genres -> if (ru) "Не кино, так серия. Она короче." else "If not a film, then an episode. It's shorter."
                 film.genre in mood.genres && loves(c, film) -> if (ru) "Хочется «${mood.ru}», а это как раз моё любимое!" else "You want ${mood.en}, and it's my favourite kind!"
                 film.genre in mood.genres -> if (ru) "Хочется «${mood.ru}» — вот оно." else "You want ${mood.en}: here it is."
                 else -> if (ru) "Не совсем «${mood.ru}», но тебе понравится." else "Not quite ${mood.en}, but you'll like it."
@@ -286,24 +295,23 @@ private fun Tonight(c: Cinema, nav: Nav) {
             }
         }
         Btn(t("Ставлю на проектор", "Put it on"), {
-            co.write { office.startSeance(film.seance()) }
+            co.write { office.startSeance(if (series) film.episodeSeance() else film.seance()) }
             nav.say(if (ru) "Гасим свет. Я сяду поближе к окошку." else "Lights down. I'll sit by the port.")
         }, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(t("Уже посмотрел", "Watched it"), { nav.go(Overlay.Log(film.seance())) }, Modifier.weight(1f), kind = Kind.SOFT, small = true)
+            Btn(t("Уже посмотрел", "Watched it"), { if (series) episode(film, nav, ctx, ru) else nav.go(Overlay.Log(film.seance())) }, Modifier.weight(1f), kind = Kind.SOFT, small = true)
             Btn(t("Не сегодня", "Not tonight"), { skip = skip + film.id }, Modifier.weight(1f), kind = Kind.SOFT, small = true)
         }
         // A few more to swap to.
         if (picks.size > 1) {
             Text(t("Варианты на вечер", "Options for tonight").uppercase(), style = T.Eyebrow)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((k, pk) in picks.withIndex()) {
-                    val f = pk.films.first()
+                for ((k, f) in picks.withIndex()) {
                     val on = k == chosen
                     Column(Modifier.weight(1f).clip(R8.Md).background(if (on) C.goldSoft else C.surface2).clickable { chosen = k }.padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PosterImage(f.title, f.genre, f.cover, 24, 34, Modifier.clip(R8.Sm), scale = 2.dp)
-                        Text(f.minutes.takeIf { it > 0 }?.let { app.reelkin.ui.bill.dur(it.toLong(), ru) } ?: (f.year?.toString() ?: ""), style = T.Small.copy(color = if (on) C.gold else C.muted), maxLines = 1)
+                        Text(if (f.kind == app.reelkin.data.Kind.SERIES) t("серия ${f.episode + 1}", "ep ${f.episode + 1}") else f.minutes.takeIf { it > 0 }?.let { app.reelkin.ui.bill.dur(it.toLong(), ru) } ?: (f.year?.toString() ?: ""), style = T.Small.copy(color = if (on) C.gold else C.muted), maxLines = 1)
                     }
                 }
                 repeat(4 - picks.size) { Box(Modifier.weight(1f)) }
@@ -406,6 +414,8 @@ private fun SeanceCard(c: Cinema, nav: Nav) {
         Text(s.title, style = T.Title)
         if (series != null) Text(t("сезон ${series.season} · серия ${series.episode + 1}", "season ${series.season} · episode ${series.episode + 1}"), style = T.Muted)
         Bar(if (s.minutes > 0) min / s.minutes.toFloat() else 0f, Modifier.fillMaxWidth())
+        // when the lights come up (#48); while it's paused nobody knows
+        if (s.on && s.minutes > min) Words.ends(ctx, s.minutes, s.started).let { Text(t("Закончится в $it", "Ends at $it"), style = T.Small.copy(color = C.gold)) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${Words.hm(min.coerceAtMost(maxOf(s.minutes, min)))} ${t("из", "of")} ${Words.hm(s.minutes)}", style = T.Muted, modifier = Modifier.weight(1f))
             if (s.on) Btn(t("Пауза", "Pause"), { co.write { office.pauseSeance() }; nav.say(if (ru) "Антракт! Сбегаю за попкорном." else "Interval! I'll fetch some popcorn.") }, kind = Kind.SOFT, small = true)

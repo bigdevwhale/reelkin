@@ -1,2 +1,5 @@
-• The pet from the booth now sits in the widget's corner.
-• Goals can count series too: pick films, series or both in a goal's settings.
+• Change a poster even after the stub is torn, for films and seasons.
+• See when a film or an episode ends if you start it now.
+• The widget shows what's in the booth. Tonight's picks now include series.
+• The red panda and the griffin find more to eat.
+• The pet on the widget keeps its shape, and posters no longer turn black.

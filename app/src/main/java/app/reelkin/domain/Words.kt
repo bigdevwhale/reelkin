@@ -138,7 +138,7 @@ object Words {
         Species.MOTH -> if (ru) "кино после 23:00" else "films after 11 pm"
         Species.SLOTH -> if (ru) "долгие вечера у экрана, от трёх часов в день" else "long evenings, three hours a day and more"
         Species.PENGUIN -> if (ru) "фильмы старше 1970 года" else "films from before 1970"
-        Species.REDPANDA -> if (ru) "первый фильм из новой страны" else "the first film from a new country"
+        Species.REDPANDA -> if (ru) "первые пять фильмов из каждой страны" else "the first five films from each country"
         Species.PUG -> if (ru) "кино в компании" else "films watched with others"
         Species.MOUSE -> if (ru) "сцены после титров" else "post-credits scenes"
         Species.GOLDFISH -> if (ru) "пересмотры (она всё равно забыла концовку)" else "rewatches (it forgot the ending anyway)"
@@ -149,7 +149,7 @@ object Words {
         Species.PHOENIX -> if (ru) "первый фильм после перерыва в три дня и больше" else "the first film after three days and more without any"
         Species.KITSUNE -> if (ru) "кино из Японии, Кореи и Китая" else "films from Japan, Korea and China"
         Species.YETI -> if (ru) "кино зимой" else "films in winter"
-        Species.GRIFFIN -> if (ru) "первый фильм из нового десятилетия" else "the first film from a new decade"
+        Species.GRIFFIN -> if (ru) "новые десятилетия и кино старше тридцати лет" else "new decades and films over thirty years old"
         Species.GOLEM -> if (ru) "любые фильмы, без разбора" else "any film at all"
         Species.ROBOT -> if (ru) "кино каждый день, без пропусков" else "something every day, no gaps"
         Species.FAIRY -> if (ru) "кино вдвоём" else "films for two"
@@ -428,6 +428,9 @@ object Words {
     fun fmt(n: Long): String = String.format(java.util.Locale.ROOT, "%,d", n).replace(',', ' ')
 
     fun hm(m: Int) = "${m / 60}:${(m % 60).toString().padStart(2, '0')}"
+
+    /** When something [minutes] long ends if it's started now (#48), by the phone's clock. */
+    fun ends(ctx: android.content.Context, minutes: Int, now: Long): String = android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now + minutes * 60_000L))
 
     fun plural(n: Int, one: String, few: String, many: String): String {
         val m10 = n % 10; val m100 = n % 100

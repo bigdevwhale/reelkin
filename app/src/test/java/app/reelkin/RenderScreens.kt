@@ -1,5 +1,6 @@
 package app.reelkin
 
+import app.reelkin.data.Episode
 import app.reelkin.data.Kind
 import app.reelkin.widget.BoothWidget
 import androidx.activity.ComponentActivity
@@ -140,7 +141,9 @@ abstract class ScreensBase {
         fun at(now: Long) = Cinema(c.titles, c.tickets, c.episodes, c.s, now, c.petList, c.goals)
         val last = c.seats.last().at
         val cases = listOf("widget-watched" to at(last + 3_600_000L), "widget-tonight" to at(last + 6 * 86_400_000L),
-            "widget-later" to Cinema(c.titles.filter { it.kind == Kind.SERIES }, c.tickets, c.episodes, c.s, last + 6 * 86_400_000L, c.petList, c.goals))
+            "widget-later" to Cinema(c.titles.filter { it.kind == Kind.SERIES }, c.tickets, c.episodes, c.s, last + 6 * 86_400_000L, c.petList, c.goals),
+            "widget-now" to Cinema(c.titles, c.tickets, c.episodes, c.s.copy(seance = c.watch.first { it.kind == Kind.FILM }.seance().copy(started = last + 3_600_000L)), last + 5_400_000L, c.petList, c.goals),
+            "widget-series" to c.running.first().let { s -> Cinema(c.titles, c.tickets, c.episodes + Episode(series = s.id, season = s.season, number = s.episode, minutes = s.minutes, at = last + 1), c.s, last + 5_400_000L, c.petList, c.goals) })
         for ((name, cc) in cases) for ((tag, w, h) in listOf(Triple("", 1000, 500), Triple("-sq", 520, 500))) {
             val b = BoothWidget.draw(app, cc, ru, w, h)
             File(out, "$name$tag.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
@@ -174,6 +177,21 @@ abstract class ScreensBase {
         }
         File(out, "eyes.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
+    /** Every pet as the widget cuts it: none stretched (#50). */
+    @Test fun widgetPets() {
+        val st = listOf(Stage.BABY, Stage.ADULT); val s = 92
+        val sheet = android.graphics.Bitmap.createBitmap(s * 16, s * ((Species.entries.size * 2 + 15) / 16), android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(sheet); cv.drawColor(0xFF2A2030.toInt())
+        for ((i, sp) in Species.entries.withIndex()) for (k in st.indices) {
+            val b = PetArt.portrait(sp, st[k]).let { b -> android.graphics.Bitmap.createBitmap(b.fw, b.fh, android.graphics.Bitmap.Config.ARGB_8888).also { it.setPixels(b.d, 0, b.fw, 0, 0, b.fw, b.fh) } }
+            val n = i * 2 + k
+            cv.drawBitmap(b, null, BoothWidget.fit(b, (n % 16 * s + 4).toFloat(), (n / 16 * s + 4).toFloat(), s - 8f), null)
+        }
+        File(out, "widgetPets.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    @Test fun seasonStub() = screen("8-season", Tab.BILL) { c -> Overlay.Stub(c.seats.first { it.season }.id) }
+    @Test fun film() = screen("8-film", Tab.BILL) { c -> Overlay.Film(c.watch.first { it.kind == Kind.FILM }.id) }
+    @Test fun series() = screen("8-series", Tab.BILL) { c -> Overlay.Series(c.running.first().id) }
     @Test fun stub() = screen("8-stub", Tab.BILL) { c -> Overlay.Stub(c.seats.first { it.title.startsWith(if (ru) "Бегущ" else "Blade") }.id) }
 }
 

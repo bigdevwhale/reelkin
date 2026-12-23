@@ -47,6 +47,22 @@ class BoxOffice(private val ctx: Context, private val dao: CinemaDao, private va
 
     suspend fun update(t: Ticket) = dao.update(t)
 
+    /**
+     * Gives a torn stub another poster (#45, #49). Stubs of the same film change with it; a season changes alone,
+     * or with [all] every season of its series and the series itself. The old picture goes once nothing shows it.
+     */
+    suspend fun setCover(t: Ticket, cover: String, all: Boolean = false) {
+        val series = t.title.substringBeforeLast(" · ")
+        val stubs = dao.ticketList().filter {
+            it.id == t.id || if (t.season) all && it.season && Seasons.stubOf(it.title, series) else !it.season && it.title == t.title && it.year == t.year
+        }
+        val titles = if (t.season && all) dao.titleList().filter { it.kind == Kind.SERIES && it.title == series } else emptyList()
+        for (o in stubs) dao.update(o.copy(cover = cover))
+        for (o in titles) dao.update(o.copy(cover = cover))
+        val kept = (dao.ticketList().mapNotNull { it.cover } + dao.titleList().mapNotNull { it.cover } + listOfNotNull(settings.now().seance?.cover)).toHashSet()
+        for (c in (stubs.mapNotNull { it.cover } + titles.mapNotNull { it.cover }).toSet()) if (c !in kept) Covers.delete(ctx, c)
+    }
+
     suspend fun remove(t: Ticket) {
         dao.delete(t)
         if (t.cover != null && dao.ticketList().none { it.cover == t.cover }) Covers.delete(ctx, t.cover)

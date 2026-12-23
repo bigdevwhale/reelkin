@@ -7,6 +7,28 @@ then close it like any HTML comment. The release notes carry it, and the chat bo
 A version not announced in the chat takes a "<!-- play-ru" block instead: Google Play's Russian notes only.
 -->
 
+## [2.17.0] - 2026-12-23
+
+### Added
+- **A new poster for a torn stub (#49, #45):** «change the poster…» on a stub's page takes a picture from the phone – for films, seasons and the seasons watched before Reelkin. A season asks whether the poster goes to it alone or to the whole series.
+- **When it ends (#48):** «Start now and it ends at 23:40» in tonight's picks and on the pages of films and series; a running show says when it ends.
+- **Series in tonight's picks (#47):** the booth suggests an episode next to the films.
+
+### Changed
+- **The widget shows what's in the booth (#47):** the show on the projector first, then the series or film watched last, then what was begun and not finished; a pick for tonight only when there's none of these.
+- **The red panda and the griffin don't go hungry (#39):** the panda loves the first five films from each country, not just the very first; the griffin loves new decades and any film over thirty years old.
+
+### Fixed
+- The pet on the widget keeps its shape (#50).
+- Posters with a see-through background no longer turn into black rectangles.
+
+<!-- tg
+Постер можно сменить и после того, как корешок оторван, – и у фильмов, и у старых сезонов.
+Видно, во сколько закончится фильм или серия, если начать сейчас.
+Виджет показывает то, что сейчас в будке, а среди вариантов на вечер появились сериалы.
+Малая панда и грифон больше не голодают, а питомец на виджете не растягивается.
+-->
+
 ## [2.16.0] - 2026-12-18
 
 ### Added

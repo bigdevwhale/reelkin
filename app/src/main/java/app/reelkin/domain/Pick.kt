@@ -19,6 +19,14 @@ data class Pick(val films: List<Title>, val why: String, val episode: Title? = n
 object Picker {
     val TIMES = listOf(30, 95, 125, 200, 400)
 
+    /**
+     * Series for tonight (#47): the ones running first, then the ones waiting on the bill; an episode has to be out,
+     * and those that fit [mood] go ahead of the rest.
+     */
+    fun series(c: Cinema, mood: Mood, skip: Set<Long>): List<Title> =
+        (c.running + c.watch.filter { it.kind == app.reelkin.data.Kind.SERIES }).filter { it.id !in skip && !app.reelkin.data.Seasons.notOut(it, c.now) }
+            .sortedByDescending { it.genre in mood.genres }
+
     fun pick(c: Cinema, minutes: Int, mood: Mood, skip: Set<Long>, ru: Boolean): Pick? {
         val pool = c.watch.filter { it.kind == app.reelkin.data.Kind.FILM && it.id !in skip }
         fun score(f: Title): Pair<Double, List<String>> {

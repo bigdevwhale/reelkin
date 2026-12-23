@@ -25,6 +25,8 @@ import app.reelkin.R
 import app.reelkin.container
 import app.reelkin.data.DAY
 import app.reelkin.data.Genre
+import app.reelkin.data.Seance
+import app.reelkin.data.Seasons
 import app.reelkin.data.Ticket
 import app.reelkin.data.Title
 import app.reelkin.domain.Cinema
@@ -45,7 +47,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Reelkin on the home screen (#36): the film watched last, big, with its poster – or, when there's been no film
+ * Reelkin on the home screen (#36): what's on the projector or being watched (#47), else the film watched last, big, with its poster – or, when there's been no film
  * for a while, one for tonight from the bill, a film from a year ago, or the cinema in numbers. A tap opens the app.
  * The pet from the booth sits in its corner (#46).
  */
@@ -94,11 +96,21 @@ class BoothWidget : AppWidgetProvider() {
             return views
         }
 
-        /** What to show now: the last film if it was in the last three days, else something for tonight or to remember. */
+        /**
+         * What to show now: what's on the projector (#47); the series or the film watched last; what was begun and not
+         * finished; and only then something for tonight or to remember.
+         */
         fun face(ctx: Context, c: Cinema, ru: Boolean): Face? {
             val today = day(c.now)
+            c.s.seance?.takeIf { !it.on || it.played(c.now) < (it.minutes + FORGOTTEN) * 60_000L }?.let { return showing(ctx, c, it, ru) }
             val last = c.seats.lastOrNull()
+            // a series being watched, when its last episode is fresher than the last film
+            val ep = c.episodes.maxByOrNull { it.at }
+            val series = ep?.takeIf { today - day(it.at) <= 14 }?.let { e -> c.running.firstOrNull { it.id == e.series } }?.takeIf { !Seasons.notOut(it, c.now) }
+            if (series != null && ep.at > (last?.at ?: 0)) return goingOn(ctx, c, series, ru)
             if (last != null && today - day(last.at) <= 2) return watched(ctx, c, last, today - day(last.at), ru)
+            c.begun.firstOrNull()?.let { return unfinished(ctx, it, ru) }
+            series?.let { return goingOn(ctx, c, it, ru) }
             Picker.pick(c, 125, mood(c.now), emptySet(), ru)?.films?.firstOrNull()?.let { f -> return tonight(ctx, c, f, ru) }
             // a year ago, give or take a few days: a film worth remembering
             c.seats.filter { !it.season }.filter { kotlin.math.abs(today - 365 - day(it.at)) <= 4 }.maxByOrNull { it.stars }?.let { return yearAgo(ctx, it, ru) }
@@ -121,6 +133,31 @@ class BoothWidget : AppWidgetProvider() {
 
         private fun meta(year: Int?, minutes: Int, country: String, ru: Boolean) =
             listOfNotNull(year?.toString(), minutes.takeIf { it > 0 }?.let { app.reelkin.ui.bill.dur(it.toLong(), ru) }, country.ifBlank { null }).joinToString(" · ")
+
+        /** Minutes past its end after which a show left on the projector is taken for a forgotten one. */
+        private const val FORGOTTEN = 360
+
+        private fun showing(ctx: Context, c: Cinema, s: Seance, ru: Boolean): Face {
+            val t = if (s.episode) c.title(s.titleId) else null
+            val what = t?.let { if (ru) "сезон ${it.season}, серия ${it.episode + 1}" else "season ${it.season}, episode ${it.episode + 1}" }
+            val min = (s.played(c.now) / 60_000).toInt()
+            val note = when {
+                !s.on -> if (ru) "Остановились на $min-й минуте." else "Stopped at minute $min."
+                s.minutes <= 0 -> if (ru) "Свет погашен, плёнка крутится." else "Lights down, the reel is turning."
+                else -> Words.ends(ctx, s.minutes, s.started).let { if (min >= s.minutes) (if (ru) "Закончилось в $it. Как тебе?" else "It ended at $it. How was it?") else if (ru) "Закончится в $it." else "Ends at $it." }
+            }
+            return Face(if (s.on) (if (ru) "Сейчас в будке" else "On the projector now") else if (ru) "Антракт" else "Interval", s.title,
+                what ?: meta(s.year, s.minutes, s.country, ru), note, 0, art(ctx, s.title, s.genre, s.cover), s.genre.color)
+        }
+
+        private fun goingOn(ctx: Context, c: Cinema, t: Title, ru: Boolean) = Face(if (ru) "Смотрим сериал" else "Now watching", t.title,
+            if (ru) "Сезон ${t.season} · серия ${t.episode + 1} из ${t.perSeason}" else "Season ${t.season} · episode ${t.episode + 1} of ${t.perSeason}",
+            if (t.cliff) (if (ru) "Остановились на самом интересном!" else "It stopped at the worst moment!")
+            else if (ru) "Следующая серия ждёт." else "The next episode is waiting.", 0, art(ctx, t.title, t.genre, t.cover), t.genre.color)
+
+        private fun unfinished(ctx: Context, t: Title, ru: Boolean) = Face(if (ru) "Не досмотрели" else "Not finished", t.title, meta(t.year, t.minutes, t.country, ru),
+            (t.minutes - t.frame).takeIf { t.minutes > 0 && it > 0 }?.let { left -> if (ru) "Осталось ${app.reelkin.ui.bill.dur(left.toLong(), true)}." else "${app.reelkin.ui.bill.dur(left.toLong(), false)} left." }
+                ?: (if (ru) "Плёнка ждёт на том же кадре." else "The film waits on the same frame."), 0, art(ctx, t.title, t.genre, t.cover), t.genre.color)
 
         private fun watched(ctx: Context, c: Cinema, t: Ticket, ago: Long, ru: Boolean): Face {
             val company = when (t.company) { app.reelkin.data.Company.TWO -> if (ru) " вдвоём" else " for two"; app.reelkin.data.Company.MANY -> if (ru) " компанией" else " with friends"; else -> "" }
@@ -267,7 +304,13 @@ class BoothWidget : AppWidgetProvider() {
             val x = w - s - 8 * u; val y = if (top) 8 * u else h - s - 6 * u
             // a soft shadow under it, so it stands on the card rather than floats
             if (!top) cv.drawOval(RectF(x + s * .18f, y + s * .9f, x + s * .82f, y + s * 1.02f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 })
-            cv.drawBitmap(b, null, RectF(x, y, x + s, y + s), Paint().apply { isFilterBitmap = false })
+            cv.drawBitmap(b, null, fit(b, x, y, s), Paint().apply { isFilterBitmap = false })
+        }
+
+        /** Where [b] goes in an [s]-wide square at [x], [y]: its own shape kept (#50), standing on the bottom, in the middle. */
+        fun fit(b: Bitmap, x: Float, y: Float, s: Float): RectF {
+            val k = s / maxOf(b.width, b.height); val dw = b.width * k; val dh = b.height * k
+            return RectF(x + (s - dw) / 2, y + s - dh, x + (s + dw) / 2, y + s)
         }
 
         /** Nothing to show yet: the pet and an invitation. */
@@ -277,7 +320,7 @@ class BoothWidget : AppWidgetProvider() {
             if (p != null) {
                 val b = PetArt.portrait(p.species, p.stage, p.pet.shiny, p.form).toBitmap()
                 val s = h - 40 * u
-                cv.drawBitmap(b, null, RectF(x, (h - s) / 2, x + s, (h + s) / 2), Paint().apply { isFilterBitmap = false })
+                cv.drawBitmap(b, null, fit(b, x, (h - s) / 2, s), Paint().apply { isFilterBitmap = false })
                 x += s + 14 * u
             }
             val tw = (w - x - 16 * u).toInt().coerceAtLeast(10)

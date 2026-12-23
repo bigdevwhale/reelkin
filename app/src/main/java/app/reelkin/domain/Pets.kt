@@ -28,6 +28,10 @@ class Watch(
     /** The first film from its country. */
     val newCountry: Boolean = false,
     val newDecade: Boolean = false,
+    /** Which film from its country it is, from one; 0 for an episode or with no country. */
+    val fromCountry: Int = 0,
+    /** Whole years between its coming out and the day it was watched. */
+    val age: Int = 0,
     /** On a day with three hours and more in front of the screen. */
     val longDay: Boolean = false,
     val hour: Int = 20,
@@ -97,6 +101,11 @@ data class Hint(val species: Species, val have: Int, val need: Int) {
 }
 
 object Pets {
+    /** The first films from a country the red panda loves: only the very first ran out with the countries (#39). */
+    const val FEW = 5
+    /** How old a film the griffin loves is, in years; new decades alone ran out as well (#39). */
+    const val OLD = 30
+
     /** The genres a species is especially fond of, if any. */
     fun genres(sp: Species): Set<Genre> = when (sp) {
         Species.CAT -> setOf(Genre.NOIR, Genre.DRAMA)
@@ -118,7 +127,7 @@ object Pets {
         Species.MOTH -> w.hour >= 23 || w.hour < 4
         Species.SLOTH -> w.longDay
         Species.PENGUIN -> (w.year ?: 9999) < 1970 && !w.episode
-        Species.REDPANDA -> w.newCountry
+        Species.REDPANDA -> w.fromCountry in 1..FEW
         Species.PUG -> w.company != Company.ALONE && !w.episode
         Species.MOUSE -> w.credits == Credits.SCENE
         Species.GOLDFISH -> w.rewatch
@@ -129,7 +138,7 @@ object Pets {
         Species.PHOENIX -> w.gap >= 3
         Species.KITSUNE -> eastAsia(w.country)
         Species.YETI -> w.month == 11 || w.month <= 1
-        Species.GRIFFIN -> w.newDecade
+        Species.GRIFFIN -> w.newDecade || (!w.episode && w.age >= OLD)
         Species.GOLEM -> !w.episode
         Species.ROBOT -> w.running
         Species.FAIRY -> w.company == Company.TWO
@@ -208,13 +217,14 @@ object Pets {
         fun plan(t: app.reelkin.data.Title) = plans.getOrPut(t.id) { app.reelkin.data.Seasons.decode(t.plan) }
         val lastOf = HashMap<Long, Int>(); val countOf = HashMap<Long, Int>(); val dayCount = HashMap<Pair<Long, Int>, Int>()
         var lastGenre: Genre? = null
-        val countries = HashSet<String>(); val decades = HashSet<Int>()
+        val countries = HashMap<String, Int>(); val decades = HashSet<Int>()
         var lastDay = Int.MIN_VALUE; var lastAnime = Int.MIN_VALUE
         return raw.map { r ->
             val t = r.ticket
             val country = (t?.country ?: r.title?.country).orEmpty().trim()
             val year = t?.year ?: r.title?.year
-            val nc = t != null && country.isNotEmpty() && countries.add(country.lowercase())
+            val nth = if (t != null && country.isNotEmpty()) countries.merge(country.lowercase(), 1, Int::plus) ?: 1 else 0
+            val nc = nth == 1
             val nd = t != null && year != null && decades.add(Cinema.decade(year))
             val day = dayOf(r.at)
             val gap = if (lastDay == Int.MIN_VALUE) 0 else (day - lastDay - 1).coerceAtLeast(0)
@@ -244,7 +254,7 @@ object Pets {
             val dow = cal.get(Calendar.DAY_OF_WEEK)
             Watch(r.at, r.minutes, genre, year, country, episode = t == null, season = t?.season == true,
                 company = t?.company ?: Company.ALONE, credits = t?.credits ?: Credits.NOTHING, rewatch = t?.rewatch == true,
-                words = t?.words?.isNotBlank() == true, newCountry = nc, newDecade = nd, longDay = (perDay[day] ?: 0) >= 180,
+                words = t?.words?.isNotBlank() == true, newCountry = nc, newDecade = nd, fromCountry = nth, age = year?.let { cal.get(Calendar.YEAR) - it } ?: 0, longDay = (perDay[day] ?: 0) >= 180,
                 hour = cal.get(Calendar.HOUR_OF_DAY), stars = t?.stars ?: 0, month = cal.get(Calendar.MONTH),
                 weekend = dow == Calendar.SATURDAY || dow == Calendar.SUNDAY, gap = gap, running = running,
                 anime = anime, fresh = year != null && year >= cal.get(Calendar.YEAR), animeGap = animeGap,

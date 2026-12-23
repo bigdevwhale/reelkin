@@ -47,7 +47,29 @@ object Covers {
         while (o.outWidth / (sample * 2) >= max || o.outHeight / (sample * 2) >= max) sample *= 2
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val rot = runCatching { ExifInterface(bytes.inputStream()).rotationDegrees }.getOrDefault(0)
-        return if (rot == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(rot.toFloat()) }, true)
+        return grounded(if (rot == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(rot.toFloat()) }, true))
+    }
+
+    /**
+     * A see-through picture – a series' logo from Wikipedia, most often – on a ground of its own: a JPEG has no
+     * transparency and made it a black rectangle (#49). Dark letters get a light ground, light ones a dark one.
+     */
+    fun grounded(b: Bitmap): Bitmap {
+        if (!b.hasAlpha()) return b
+        var light = 0L; var n = 0; var clear = false
+        val row = IntArray(b.width)
+        for (y in 0 until b.height step maxOf(1, b.height / 64)) {
+            b.getPixels(row, 0, b.width, 0, y, b.width, 1)
+            for (x in row.indices step maxOf(1, b.width / 64)) {
+                val p = row[x]
+                if (p ushr 24 < 128) { clear = true; continue }
+                light += ((p shr 16 and 255) * 3 + (p shr 8 and 255) * 6 + (p and 255)) / 10; n++
+            }
+        }
+        if (!clear) return b
+        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(out).apply { drawColor(if (n > 0 && light / n > 140) 0xFF2A2230.toInt() else 0xFFF3E6D0.toInt()); drawBitmap(b, 0f, 0f, null) }
+        return out
     }
 
     /** The picture as a small buffer the art can redraw at any size. */
